@@ -1,2 +1,19 @@
-# pixel-puppet
-原画を保持し、ドット単位の部位移動・差分・タイムラインでアニメーションを制作するWebツールとライブラリ
+# Pixel Puppet
+
+原画を保持し、ドット単位の部位移動・差分・タイムラインでアニメーションを制作するWebツールとライブラリ。
+
+## 現状
+E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashimisosoup/app-factory/issues/54) によりPublic Repo作成済み。[作成Run](https://github.com/moyashimisosoup/app-factory/actions/runs/48667318749)。
+- ブラウザ/Node共通の依存なしコア、固定原画、整数移動、差分操作、保護画素、時間制御、アトラスとJSON。
+- C08の既存36コマを操作データで復元する回帰fixture、追加hop。自動骨格生成ではない。
+- 原画と動作の比較、再生、コマ送り、JSON編集、PNG/JSON出力の試作。
+- 独立RepoのCI結果はActionsで確認。GitHub Pages未公開。APP-IDは台帳登録時に確定。
+
+## 開発・検証
+Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
+
+- [独立設計](docs/DESIGN.md)・[ロードマップ](docs/ROADMAP.md)・[移植元と検証](docs/MIGRATION.md)
+- [E1設計](docs/E1.md)・[先行技術構想](docs/CONCEPT.md)
+- [コア](src/core.js)・[C08例](examples/c08.json)
+
+公開リポジトリであることとOSSライセンスの付与は別。正式ライセンスは未決定。既存コード・素材の権利と第三者ライセンスを確認してから決定する。
