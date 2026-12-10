@@ -1,5 +1,5 @@
 # Pixel Puppet 開発指示
-- 正本: moyashimisosoup/pixel-puppet (Public)。App Factory Issue #54。APP-IDは台帳確定後に追記。
+- 正本: moyashimisosoup/pixel-puppet (Public)。App Factory Issue #54。APP-ID: APP-039。
 - 目的: 原画固定型のドットアニメーション制作。既存の描画エディタとの連携を優先する。
 - 原画を変更せず、差分・部位・時間を構造化。原画の変更は別版。整数座標、パレット、衝突、範囲、固定領域、終端を検証。
 - Web優先、PC/スマホ、ローカル処理、サーバー不要。秘密・個人情報・非公開素材を保存/送信しない。

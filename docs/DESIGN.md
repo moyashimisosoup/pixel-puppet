@@ -35,4 +35,4 @@ PixelOver（ボーン・変形）、Piskel（Web描画・出力、Apache-2.0）�
 Webのみ初期対象、Windowsインストーラは未計画。
 
 ## 管理
-正式APP-IDは最新台帳への登録で確定。新RepoのREADME/AGENTS.md/docs/ROADMAP.md/docs/DESIGN.mdを正本とする。公開ファイルに個人情報・認証情報・非公開資料を含めない。App Factory Issue #54、作成Run 48667318749でPublic Repo作成を確認。初期移植は本Repoで検証する。Pages公開は未承認・未実施。
+正式APP-ID: APP-039（2026-12-11、Session Deck台帳登録済み）。新RepoのREADME/AGENTS.md/docs/ROADMAP.md/docs/DESIGN.mdを正本とする。公開ファイルに個人情報・認証情報・非公開資料を含めない。App Factory Issue #54、作成Run 48667318749でPublic Repo作成を確認。初期移植は本Repoで検証する。Pages公開は未承認・未実施。

@@ -1,5 +1,7 @@
 # Pixel Puppet
 
+APP-ID: APP-039
+
 原画を保持し、ドット単位の部位移動・差分・タイムラインでアニメーションを制作するWebツールとライブラリ。
 
 ## 現状
@@ -7,7 +9,7 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - ブラウザ/Node共通の依存なしコア、固定原画、整数移動、差分操作、保護画素、時間制御、アトラスとJSON。
 - C08の既存36コマを操作データで復元する回帰fixture、追加hop。自動骨格生成ではない。
 - 原画と動作の比較、再生、コマ送り、JSON編集、PNG/JSON出力の試作。
-- 独立RepoのCI結果はActionsで確認。GitHub Pages未公開。APP-IDは台帳登録時に確定。
+- 独立RepoのCI結果はActionsで確認。GitHub Pages未公開。APP-039としてSession Deck台帳登録・読戻し済み。
 
 ## 開発・検証
 Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
