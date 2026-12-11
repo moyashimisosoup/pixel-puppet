@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Puppet / PNG import</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f5f5f2;color:#222;margin:0;padding:20px}main{max-width:720px;margin:auto}section{background:white;border:1px solid #ddd;border-radius:10px;padding:16px;margin:16px 0}p{line-height:1.6}canvas{image-rendering:pixelated;max-width:100%;height:auto!important;background:repeating-conic-gradient(#eee 0% 25%,white 0% 50%) 0/16px 16px}button,input{font:inherit;padding:10px;max-width:100%;min-height:44px}button{margin:4px}textarea{width:100%;height:180px;font:12px monospace}.swatches{display:flex;gap:6px;flex-wrap:wrap}.swatches span{width:24px;height:24px;border:1px solid #aaa;border-radius:3px}
+</style>
+<main><h1>PNG取り込み</h1><p>画像を縮小・減色せず、新しいv1素材に変換します。最大128×128、完全透過＋不透明15色まで。対応外の形式は変更せず拒否します。</p>
+<section><label>PNGファイル <input id="file" type="file" accept="image/png,.png"></label><p id="status" role="status">ファイルを選択してください</p><div id="preview"></div><p id="info"></p><div id="palette" class="swatches"></div></section>
+<section><h2>新しい素材</h2><textarea id="json" aria-label="生成された素材JSON" readonly></textarea><button id="save-json" disabled>JSON保存</button><button id="save-png" disabled>原寸PNG保存</button></section>
+<p><a href="../index.html">E1試作</a>・<a href="runtime.html">Runtimeデモ</a></p></main>
+<script src="../src/core.js"></script><script src="../src/runtime.js"></script><script src="../src/png.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let asset=null,player=null,seq=0;
+function download(blob,name){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function clear(){player?.destroy();player=null;asset=null;$("json").value="";$("info").textContent="";$("palette").replaceChildren();$("save-json").disabled=$("save-png").disabled=true;}
+$("file").onchange=async()=>{
+ const n=++seq,file=$("file").files[0];clear();if(!file){$("status").textContent="ファイルを選択してください";return;}
+ $("status").textContent="検証中";
+ try{
+  const p=await PuppetPNG.importPNG(file);if(n!==seq)return;
+  player=Puppet.create(p);player.mount("#preview",{scale:Math.max(1,Math.min(16,Math.floor(256/Math.max(p.width,p.height))))});
+  asset=p;$("json").value=JSON.stringify(p,null,2);$("info").textContent=p.width+" × "+p.height+" px / 不透明色 "+new Set(p.rows.join("").split("").filter(x=>x!=="0")).size;
+  for(const color of p.palette){const s=document.createElement("span");s.style.background=color;s.title=color;$("palette").append(s);}
+  $("save-json").disabled=$("save-png").disabled=false;$("status").textContent="取り込み成功：新規素材として作成";
+ }catch(e){if(n===seq){clear();$("status").textContent="取り込み拒否: "+e.message;}}
+};
+$("save-json").onclick=()=>{if(asset)download(new Blob([JSON.stringify(asset,null,2)],{type:"application/json"}),"imported.puppet.json");};
+$("save-png").onclick=()=>{const c=$("preview").querySelector("canvas");if(c)c.toBlob(b=>{if(b)download(b,"original.png");},"image/png");};
+</script></html>
