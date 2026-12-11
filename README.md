@@ -11,6 +11,11 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - 原画と動作の比較、再生、コマ送り、JSON編集、PNG/JSON出力の試作。
 - 独立RepoのCI結果はActionsで確認。GitHub Pages未公開。APP-039としてSession Deck台帳登録・読戻し済み。
 
+## E2a Mini Runtime（実験）
+- [承認済み設計v2.1](docs/DESIGN_V2.md)・[Runtime API](docs/RUNTIME_API.md)・[猫とアイコンの独立デモ](examples/runtime.html)。
+- core.js + runtime.js で既存v1素材を読み込み、同じAPIで描画・再生する。正式配布版ではない。
+- PNG厳密取込・v2素材・Shortcut Cat実導入は後続。
+
 ## 開発・検証
 Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 

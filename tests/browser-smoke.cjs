@@ -37,6 +37,47 @@ const server=http.createServer((req,res)=>{
   const saved=puppet.waitForEvent("download");await puppet.locator("#save").click();
   assert.equal((await saved).suggestedFilename(),"project.json");
   assert.deepEqual(puppetErrors,[]);
+  // Verify both exported files, not only download events.
+  const downloads=[];
+  const collect=d=>downloads.push(d);
+  puppet.on("download",collect);
+  await puppet.locator("#export").click();
+  await puppet.waitForFunction(()=>true);
+  for(let i=0;i<100&&downloads.length<2;i++)await new Promise(r=>setTimeout(r,50));
+  puppet.off("download",collect);
+  assert.equal(downloads.length,2);
+  const png=downloads.find(d=>d.suggestedFilename()==="sprites.png");
+  const json=downloads.find(d=>d.suggestedFilename()==="sprites.json");
+  assert.ok(png&&json);
+  const pngBytes=fs.readFileSync(await png.path()),meta=JSON.parse(fs.readFileSync(await json.path(),"utf8"));
+  const core=require("../src/core.js"),a=core.atlas(core.compile(require("../examples/c08.json")));
+  assert.deepEqual(meta,a.metadata);
+  const decoded=await puppet.evaluate(async b64=>{
+    const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+    const bmp=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
+    const canvas=document.createElement("canvas");canvas.width=bmp.width;canvas.height=bmp.height;
+    const ctx=canvas.getContext("2d");ctx.drawImage(bmp,0,0);bmp.close();
+    return {width:canvas.width,height:canvas.height,pixels:Array.from(ctx.getImageData(0,0,canvas.width,canvas.height).data)};
+  },pngBytes.toString("base64"));
+  assert.equal(decoded.width,a.width);assert.equal(decoded.height,a.height);
+  const palette=core.compile(require("../examples/c08.json")).palette;
+  const expected=Array.from(a.pixels).flatMap(v=>[0,1,2,3].map(i=>parseInt(palette[v].slice(1+2*i,3+2*i),16)));
+  assert.deepEqual(decoded.pixels,expected);
+  await puppet.goto(url+"examples/runtime.html");
+  await puppet.getByText("2素材の読み込み成功").waitFor();
+  assert.equal(await puppet.locator("canvas").count(),2);
+  const details=await puppet.evaluate(()=>{
+    const p=Puppet.create({version:1,width:2,height:1,palette:["#00000000","#112233ff"],rows:["10"],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]}}});
+    const holder=document.createElement("div");document.body.append(holder);
+    p.mount(holder,{scale:4});
+    const canvas=holder.querySelector("canvas"),ctx=canvas.getContext("2d");
+    const result={width:canvas.width,css:canvas.style.width,smoothing:ctx.imageSmoothingEnabled,pixels:Array.from(ctx.getImageData(0,0,2,1).data)};
+    p.destroy();result.removed=holder.children.length===0;holder.remove();return result;
+  });
+  assert.deepEqual(details,{width:2,css:"8px",smoothing:false,pixels:[17,34,51,255,0,0,0,0],removed:true});
+  await puppet.locator("#cat-hop").click();await puppet.locator("#icon-play").click();
+  await puppet.locator("#cat-stop").click();await puppet.locator("#icon-stop").click();
+  assert.deepEqual(puppetErrors,[]);
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
