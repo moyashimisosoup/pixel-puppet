@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Puppet Mini Runtime</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:720px;margin:auto;padding:24px;background:#f5f5f2;color:#222}
+main{display:flex;flex-wrap:wrap;gap:16px}section{background:#fff;border:1px solid #ccc;border-radius:8px;padding:16px;flex:1;min-width:200px}canvas{display:block;max-width:100%;image-rendering:pixelated}button{font:inherit;padding:10px;margin:4px;min-height:44px}p{line-height:1.6}
+</style>
+<h1>Mini Runtime</h1><p>同じ描画・再生APIで猫とアイコンを操作する独立サンプルです。</p>
+<main><section><h2>C08</h2><div id="cat"></div><button id="cat-play">再生</button><button id="cat-hop">ジャンプ</button><button id="cat-pause">一時停止</button><button id="cat-stop">停止</button></section>
+<section><h2>アイコン</h2><div id="icon"></div><button id="icon-play">点滅</button><button id="icon-stop">停止</button></section></main>
+<p id="status" role="status">読み込み中</p>
+<script src="../src/core.js"></script><script src="../src/runtime.js"></script>
+<script>
+(async()=>{
+ const status=document.getElementById("status");
+ try{
+ const cat=await Puppet.load("./c08.json");
+ const icon=Puppet.create({version:1,width:8,height:8,palette:["#00000000","#b95b67ff","#efb3baff"],rows:["00000000","01100110","11111111","11111111","01111110","00111100","00011000","00000000"],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:500,ops:[]},{ms:250,ops:[{type:"patch",pixels:[[2,2,2],[3,2,2],[2,3,2]]}]},{ms:500,ops:[]}]}}});
+ cat.mount("#cat",{scale:6});icon.mount("#icon",{scale:12});
+ document.getElementById("cat-play").onclick=()=>cat.play("idle");
+ document.getElementById("cat-hop").onclick=()=>cat.play("hop",{loop:false,next:"idle"});
+ document.getElementById("cat-pause").onclick=()=>cat.pause();
+ document.getElementById("cat-stop").onclick=()=>cat.stop();
+ document.getElementById("icon-play").onclick=()=>icon.play("idle");
+ document.getElementById("icon-stop").onclick=()=>icon.stop();
+ status.textContent="2素材の読み込み成功";
+ addEventListener("pagehide",e=>{if(!e.persisted){cat.destroy();icon.destroy();}});
+ }catch(e){status.textContent="エラー: "+e.message;}
+})();
+</script></html>
