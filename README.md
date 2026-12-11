@@ -17,6 +17,10 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - [PNG厳密取込デモ](examples/import.html)・[PNG仕様と組込手順](docs/PNG_IMPORT.md)。対応形式のみ画素を保持して新規v1素材を作成。
 - v2素材・Shortcut Cat実導入・正式配布は後続。
 
+## E3a Mini Studio（実験）
+- [Studio](studio/index.html)：新規原画、PNG/JSON原画複製、描画・配色・履歴・PNG/JSON保存。
+- [編集仕様](docs/STUDIO.md)。素材の動作・部位・ロックを保持する編集ではなく、明示的な原画の複製。E3b以降で部位編集・v2・動作制作。
+
 ## 開発・検証
 Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 
