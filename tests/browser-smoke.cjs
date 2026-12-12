@@ -2,7 +2,9 @@
 const {chromium}=require("playwright");
 const assert=require("node:assert/strict");
 const http=require("node:http"),fs=require("node:fs"),path=require("node:path");
-const root=path.resolve(__dirname,"..");
+const os=require("node:os");
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"puppet-stage-browser-")),root=path.join(temp,"web");
+require("../tools/stage-web.cjs").build(root);
 const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".png":"image/png",".gif":"image/gif",".webmanifest":"application/manifest+json"};
 const server=http.createServer((req,res)=>{
  const target=path.resolve(root,"."+new URL(req.url,"http://localhost").pathname);
@@ -181,7 +183,9 @@ const server=http.createServer((req,res)=>{
   await transferBoard.click({position:{x:tb.width*1.5/16,y:tb.height*1.5/16}});
   await puppet.locator("#part-id").fill("eye");await puppet.locator("#part-role").fill("eyes");await puppet.locator("#add-part").click();
   await puppet.locator("#copy-variant").click();assert.deepEqual(JSON.parse(await puppet.locator("#variant-data").inputValue()),[[1,1,1]]);
-  await puppet.locator("#variant-data").fill("[]");await puppet.locator("#save-variant").click();
+  const sb=puppet.locator("#shape-board"),sbbox=await sb.boundingBox();await puppet.locator("#shape-erase").click();
+  await sb.click({position:{x:sbbox.width*1.5/16,y:sbbox.height*1.5/16}});
+  assert.deepEqual(JSON.parse(await puppet.locator("#variant-data").inputValue()),[]);await puppet.locator("#save-variant").click();
   await puppet.locator("#clip-id").fill("blink");await puppet.locator("#template").selectOption("blink");await puppet.locator("#add-template").click();
   assert.equal(await puppet.locator("#clip").inputValue(),"blink");
   await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,1),[0,0,0,0]);
@@ -191,6 +195,16 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#onion").uncheck();assert.equal(await puppet.locator("#onion-preview").isVisible(),false);
   assert.deepEqual(puppetErrors,[]);
   console.log("Studio direct transfer, variant, blink template and frame differences PASS");
+  await puppet.locator("#checkpoint-save").click();await puppet.getByText("動作素材を端末に保存しました").waitFor();
+  await puppet.reload();await puppet.locator("#checkpoint-load").click();await puppet.getByText("端末の動作素材を復元しました").waitFor();
+  await puppet.locator("#clip").selectOption("blink");await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,1),[0,0,0,0]);
+  await puppet.locator("#checkpoint-clear").click();await puppet.locator("#checkpoint-load").click();await puppet.getByText(/保存された動作素材がありません/).waitFor();
+  await puppet.goto(url+"studio/index.html");await puppet.locator("#board").focus();await puppet.keyboard.press("Space");
+  await puppet.locator("#checkpoint-save").click();await puppet.getByText("下書きを端末に保存しました").waitFor();
+  await puppet.reload();await puppet.locator("#checkpoint-load").click();await puppet.getByText("端末の下書きを復元しました").waitFor();assert.deepEqual(await readPixel(0,0),[40,59,54,255]);
+  await puppet.locator("#checkpoint-clear").click();await puppet.locator("#checkpoint-load").click();await puppet.getByText(/保存された下書きがありません/).waitFor();
+  assert.deepEqual(puppetErrors,[]);
+  console.log("Shape canvas and explicit local checkpoints across reload PASS (allowlisted staged tree)");
   await puppet.goto(url+"examples/ui-kit.html");
   await puppet.locator("#frame-info").getByText("40 × 12 px").waitFor();
   const corners=()=>puppet.locator("#frame").evaluate(c=>{const ctx=c.getContext("2d");return [[0,0],[c.width-1,0],[0,c.height-1],[c.width-1,c.height-1],[1,0]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));});
@@ -204,5 +218,5 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(puppetErrors,[]);
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");
- }finally{if(browser)await browser.close();server.close();}
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
