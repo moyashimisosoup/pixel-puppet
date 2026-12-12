@@ -51,8 +51,9 @@ function renderTimeline(){
  });
  host.replaceChildren(fragment);host.scrollLeft=scroll;
  const selected=host.children[fi];if(focused)selected.focus({preventScroll:true});
- if(selected.offsetLeft<host.offsetLeft+host.scrollLeft)host.scrollLeft=selected.offsetLeft-host.offsetLeft-4;
- else if(selected.offsetLeft+selected.offsetWidth>host.offsetLeft+host.scrollLeft+host.clientWidth)host.scrollLeft=selected.offsetLeft+selected.offsetWidth-host.offsetLeft-host.clientWidth+4;
+ const area=host.getBoundingClientRect(),item=selected.getBoundingClientRect();
+ if(item.left<area.left)host.scrollLeft+=item.left-area.left-4;
+ else if(item.right>area.right)host.scrollLeft+=item.right-area.right+4;
 }
 function render(){
  cursor=[Math.min(cursor[0],p.width-1),Math.min(cursor[1],p.height-1)];anchor=[Math.min(anchor[0],p.width-1),Math.min(anchor[1],p.height-1)];
@@ -121,7 +122,7 @@ function renderShape(){
  shapeCursor=[Math.min(w-1,shapeCursor[0]),Math.min(h-1,shapeCursor[1])];shapeBoard.width=w*z;shapeBoard.height=h*z;shapeBoard.style.width=w*z+"px";
  const ctx=shapeBoard.getContext("2d"),color=$("shape-color").value;
  setOptions($("shape-color"),p.palette.slice(1).map((v,i)=>[String(i+1),i+1+": "+v]),color||"1");if(!$("shape-color").value)$("shape-color").value="1";
- $("shape-color").disabled=$("shape-erase").disabled=!l;
+ $("shape-color").disabled=$("shape-erase").disabled=$("variant-data").disabled=$("variant-id").disabled=!l;
  let pixels;try{pixels=shapePixels();}catch(e){$("shape-info").textContent="形状下書き: "+e.message;return;}
  const map=new Map(pixels.map(q=>[q[1]*w+q[0],q[2]]));
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -134,10 +135,10 @@ function renderShape(){
 }
 function shapeAt(e){const r=shapeBoard.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
 function shapeStroke(a,b){if(!selectedLayer())return;try{shapeActive=true;const v=shapeErase?0:Number($("shape-color").value);putVariant(PuppetShape.stroke(shapePixels(),p.width,p.height,p.palette.length,a,b,v));shapeCursor=b;renderShape();}catch(e){msg("形状下書き: "+e.message);}}
-shapeBoard.onpointerdown=e=>{if(!selectedLayer()||shapeDrag||!e.isPrimary||e.button!==0)return;e.preventDefault();const pt=shapeAt(e);shapeDrag={id:e.pointerId,last:pt,before:$("variant-data").value};shapeBoard.setPointerCapture(e.pointerId);shapeStroke(pt,pt);};
+shapeBoard.onpointerdown=e=>{if(!selectedLayer()||shapeDrag||!e.isPrimary||e.button!==0)return;e.preventDefault();const pt=shapeAt(e);shapeDrag={id:e.pointerId,last:pt,before:$("variant-data").value,beforeActive:shapeActive};shapeBoard.setPointerCapture(e.pointerId);shapeStroke(pt,pt);};
 shapeBoard.onpointermove=e=>{if(shapeDrag?.id!==e.pointerId)return;const pt=shapeAt(e);shapeStroke(shapeDrag.last,pt);shapeDrag.last=pt;};
 shapeBoard.onpointerup=e=>{if(shapeDrag?.id===e.pointerId){shapeBoard.onpointermove(e);shapeDrag=null;}};
-shapeBoard.onpointercancel=shapeBoard.onlostpointercapture=e=>{if(shapeDrag?.id===e.pointerId){$("variant-data").value=shapeDrag.before;shapeDrag=null;renderShape();}};
+shapeBoard.onpointercancel=shapeBoard.onlostpointercapture=e=>{if(shapeDrag?.id===e.pointerId){$("variant-data").value=shapeDrag.before;shapeActive=shapeDrag.beforeActive;shapeDrag=null;renderShape();}};
 shapeBoard.onkeydown=e=>{const ds={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(ds[e.key]){e.preventDefault();shapeCursor=[Math.max(0,Math.min(p.width-1,shapeCursor[0]+ds[e.key][0])),Math.max(0,Math.min(p.height-1,shapeCursor[1]+ds[e.key][1]))];renderShape();}else if(e.key===" "){e.preventDefault();shapeStroke(shapeCursor,shapeCursor);}};
 $("shape-erase").onclick=()=>{shapeErase=!shapeErase;$("shape-erase").setAttribute("aria-pressed",String(shapeErase));};
 $("variant-data").oninput=()=>{shapeActive=true;renderShape();};
