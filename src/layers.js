@@ -1,0 +1,103 @@
+/* v2 authoring format. Compile to exact v1 patches for the existing lightweight runtime. */
+(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("./core.js"));else root.PuppetLayers=factory(root.PixelPuppet);})(globalThis,function(E){
+"use strict";
+const fail=m=>{throw Error(m);},int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
+const id=s=>typeof s==="string"&&/^[a-z][a-z0-9_-]{0,39}$/.test(s)&&!["constructor","prototype","__proto__"].includes(s);
+const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+const rows=(a,w,h)=>Array.from({length:h},(_,y)=>Array.from(a.subarray(y*w,(y+1)*w),v=>v.toString(16)).join(""));
+const baseClip={loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]};
+function plain(p){return {version:1,width:p.width,height:p.height,palette:p.palette,rows:p.rows,locked:p.locked||[],parts:{},clips:{idle:baseClip}};}
+function model(p){
+ if(!obj(p)||p.version!==2||!id(p.id)||!int(p.revision,1,1000000))fail("invalid v2 asset identity");
+ if(p.originalHash!==undefined&&!/^sha256:[0-9a-f]{64}$/.test(p.originalHash))fail("invalid original hash");
+ const c=E.compile(plain(p)),w=c.width,h=c.height,n=w*h;
+ const b=E.compile({...plain(p),rows:p.baseRows,locked:[]}).original;
+ if(!Array.isArray(p.layers)||p.layers.length>32)fail("invalid layers");
+ const layers=new Map();let count=0;
+ function index(x,y){if(!int(x,0,w-1)||!int(y,0,h-1))fail("layer coordinate out of bounds");return y*w+x;}
+ for(const l of p.layers){
+  if(!obj(l)||!id(l.id)||layers.has(l.id)||!Array.isArray(l.anchor)||l.anchor.length!==2||!Array.isArray(l.pixels)||!l.pixels.length||l.pixels.length>n)fail("invalid layer");
+  index(...l.anchor);const seen=new Set();
+  if(l.role!==undefined&&!id(l.role))fail("invalid role");
+  for(const q of l.pixels){if(!Array.isArray(q)||q.length!==3||!int(q[2],1,c.palette.length-1))fail("invalid layer pixel");const i=index(q[0],q[1]);if(seen.has(i))fail("duplicate layer pixel");seen.add(i);}
+  count+=l.pixels.length;if(count>n*4)fail("too many layer pixels");layers.set(l.id,l);
+ }
+ function compose(poses={},order=p.layers.map(l=>l.id)){
+  if(!obj(poses)||Object.keys(poses).some(k=>!layers.has(k)))fail("unknown pose layer");
+  if(!Array.isArray(order)||order.length!==layers.size||new Set(order).size!==layers.size||order.some(k=>!layers.has(k)))fail("invalid layer order");
+  const out=b.slice();
+  for(const k of order){
+   const l=layers.get(k),t=own(poses,k)?poses[k]:{};
+   if(!obj(t)||Object.keys(t).some(k=>!["dx","dy","visible","flipX","flipY"].includes(k)))fail("invalid pose");
+   const {dx=0,dy=0,visible=true,flipX=false,flipY=false}=t;
+   if(!int(dx,-w,w)||!int(dy,-h,h)||[visible,flipX,flipY].some(v=>typeof v!=="boolean"))fail("invalid pose values");
+   if(!visible)continue;
+   for(const [x,y,v] of l.pixels)out[index((flipX?2*l.anchor[0]-x:x)+dx,(flipY?2*l.anchor[1]-y:y)+dy)]=v;
+  }
+  return out;
+ }
+ if(!same(compose(),c.original))fail("rest composition differs from original");
+ return {c,w,h,n,compose,index};
+}
+function compile(p){
+ const m=model(p),{c,w,n,compose,index}=m;
+ if(!obj(p.clips))fail("invalid clips");
+ const names=Object.keys(p.clips);if(!names.length||names.length>32||names.some(k=>!id(k)))fail("invalid clips");
+ const clips=Object.create(null);let total=0;
+ for(const name of names){
+  const cl=p.clips[name];
+  if(!obj(cl)||typeof cl.loop!=="boolean"||typeof cl.returnToBase!=="boolean"||!Array.isArray(cl.frames)||!cl.frames.length||cl.frames.length>256)fail("invalid clip");
+  total+=cl.frames.length;if(total>512||total*n>8388608)fail("project too large");
+  const frames=cl.frames.map(f=>{
+   if(!obj(f)||!int(f.ms,16,10000))fail("invalid frame duration");
+   const out=compose(f.poses===undefined?{}:f.poses,f.order===undefined?p.layers.map(l=>l.id):f.order);
+   if(f.patch!==undefined){
+    if(!Array.isArray(f.patch)||f.patch.length>n)fail("invalid frame patch");
+    const seen=new Set();
+    for(const q of f.patch){if(!Array.isArray(q)||q.length!==3||!int(q[2],0,c.palette.length-1))fail("invalid frame patch");const i=index(q[0],q[1]);if(seen.has(i))fail("duplicate frame patch");seen.add(i);out[i]=q[2];}
+   }
+   return {ms:f.ms,ops:[E.diff(c.original,out,w)]};
+  });
+  clips[name]={loop:cl.loop,returnToBase:cl.returnToBase,frames};
+ }
+ const portable={...plain(p),clips};
+ E.compile(portable);return portable;
+}
+function migrate(source,assetId="sprite"){
+ const c=E.compile(source),clips=Object.create(null);
+ if(!id(assetId))fail("invalid asset id");
+ for(const [name,cl] of Object.entries(c.clips)){
+  clips[name]={loop:cl.loop,returnToBase:source.clips[name].returnToBase,frames:cl.frames.map(f=>({ms:f.ms,poses:{},patch:E.diff(c.original,f.pixels,c.width).pixels}))};
+ }
+ const p={version:2,id:assetId,revision:1,width:c.width,height:c.height,palette:c.palette.slice(),rows:rows(c.original,c.width,c.height),baseRows:rows(c.original,c.width,c.height),locked:(source.locked||[]).slice(),layers:[],clips};
+ compile(p);return p;
+}
+function cut(p,name,cells,anchor,role){
+ const m=model(p);
+ if(!id(name)||p.layers.some(l=>l.id===name)||!Array.isArray(cells)||!cells.length||new Set(cells).size!==cells.length)fail("invalid mask or layer name");
+ const q=clone(p),base=Uint8Array.from(q.baseRows.join(""),v=>parseInt(v,16)),used=new Set(p.layers.flatMap(l=>l.pixels.map(([x,y])=>y*m.w+x)));
+ const pixels=cells.map(i=>{if(!int(i,0,m.n-1)||!m.c.original[i]||used.has(i))fail("mask must select unassigned opaque pixels");base[i]=0;return [i%m.w,Math.floor(i/m.w),m.c.original[i]];});
+ q.baseRows=rows(base,m.w,m.h);q.layers.push({id:name,anchor:anchor.slice(),pixels,...(role?{role}:{})});
+ for(const cl of Object.values(q.clips))for(const f of cl.frames)if(f.order!==undefined)f.order.push(name);
+ compile(q);return q;
+}
+function underlay(p,x,y,color){
+ const m=model(p),i=m.index(x,y);
+ if(!int(color,0,m.c.palette.length-1))fail("invalid underlay color");
+ const q=clone(p),base=Uint8Array.from(q.baseRows.join(""),v=>parseInt(v,16));base[i]=color;q.baseRows=rows(base,m.w,m.h);
+ compile(q);return q;
+}
+async function hash(p){
+ const c=E.compile(plain(p)),bytes=new Uint8Array(4+c.original.length*4);
+ new DataView(bytes.buffer).setUint16(0,c.width);new DataView(bytes.buffer).setUint16(2,c.height);
+ c.original.forEach((v,i)=>{for(let j=0;j<4;j++)bytes[4+4*i+j]=parseInt(c.palette[v].slice(1+2*j,3+2*j),16);});
+ if(!globalThis.crypto?.subtle)fail("SHA-256 unavailable; use HTTPS or localhost");
+ const digest=new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256",bytes));
+ return "sha256:"+Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function seal(p){compile(p);const value=await hash(p);if(p.originalHash!==undefined&&p.originalHash!==value)fail("original hash mismatch");return {...clone(p),originalHash:value};}
+return Object.freeze({compile,migrate,cut,underlay,seal,hash});
+});

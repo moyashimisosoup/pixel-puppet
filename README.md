@@ -21,6 +21,11 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - [Studio](studio/index.html)：新規原画、PNG/JSON原画複製、描画・配色・履歴・PNG/JSON保存。
 - [編集仕様](docs/STUDIO.md)。素材の動作・部位・ロックを保持する編集ではなく、明示的な原画の複製。E3b以降で部位編集・v2・動作制作。
 
+## E3b–d Motion Studio（実験）
+- [Motion Studio](studio/motion.html)：原画固定・部位選択・接合点・重なり順・下地・姿勢・コマ・再生・保存。
+- [v2編集素材仕様](docs/ASSET_V2.md)：既存v1の全フレームを保持して移行。組込はv1へのコンパイルでCore+Runtimeをそのまま使用。
+- v2復元、組込v1、シートPNG/JSONを出力。未実装・制約は仕様書参照。
+
 ## 開発・検証
 Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 
