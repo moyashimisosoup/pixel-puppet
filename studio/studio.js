@@ -53,6 +53,9 @@ $("file").onchange=()=>{const f=$("file").files[0];$("file").value="";if(f)open(
 $("cat").onclick=()=>open(async()=>{const r=await fetch("../examples/c08.json");if(!r.ok)throw Error("C08取得失敗");return r.json();});
 function download(b,name){const a=document.createElement("a"),url=URL.createObjectURL(b);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $("send-motion").onclick=()=>{try{const asset=draft.asset();sessionStorage.setItem("pixel-puppet:draft-transfer",JSON.stringify(asset));location.assign("motion.html#draft");}catch(e){status("転送失敗: "+e.message+"。JSON保存を利用してください。");}};
+$("checkpoint-save").onclick=()=>{try{if(drag)finish(false);PuppetCheckpoint.store(localStorage,"drawing",draft.asset());status("下書きを端末に保存しました");}catch(e){status("端末保存失敗: "+e.message);}};
+$("checkpoint-load").onclick=()=>{try{const p=PuppetCheckpoint.read(localStorage,"drawing");if(!p)throw Error("保存された下書きがありません");if(drag)finish(false);seq++;draft.fork(p);cursor=[0,0];selected=1;render();status("端末の下書きを復元しました");}catch(e){status("復元失敗: "+e.message);}};
+$("checkpoint-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"drawing");status("端末の下書き保存を消去しました");}catch(e){status("消去失敗: "+e.message);}};
 $("save-json").onclick=()=>run(()=>download(new Blob([JSON.stringify(draft.asset(),null,2)],{type:"application/json"}),"draft.puppet.json"));
 $("save-png").onclick=()=>run(()=>{draft.asset();preview.toBlob(b=>{if(b)download(b,"draft.png");},"image/png");});
 render();
