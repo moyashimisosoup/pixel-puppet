@@ -24,7 +24,15 @@ function drawBoard(){
  $("mask-info").textContent=mask.size+"画素選択 / 接合点 "+anchor.join(",")+" / 座標 "+cursor.join(",")+"（緑: 選択、黄: 現在の部位）";
 }
 function current(){return p.clips[clipId].frames[fi];}
-function preview(){stop();drawPixels(pv,compiled.clips[clipId].frames[fi].pixels,Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height)))));$("motion-info").textContent=clipId+" / "+(fi+1)+"コマ / "+current().ms+"ms";}
+function preview(){stop();drawPixels(pv,compiled.clips[clipId].frames[fi].pixels,Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height)))));$("motion-info").textContent=clipId+" / "+(fi+1)+"コマ / "+current().ms+"ms";drawOnion();}
+function drawOnion(){
+ const canvas=$("onion-preview"),show=$("onion").checked;canvas.hidden=!show;if(!show){$("onion-info").textContent="";return;}
+ const frames=compiled.clips[clipId].frames,w=p.width,h=p.height,cur=frames[fi].pixels,prev=frames[fi-1]?.pixels,next=frames[fi+1]?.pixels,z=Math.max(1,Math.min(12,Math.floor(240/Math.max(w,h))));
+ canvas.width=w;canvas.height=h;canvas.style.width=w*z+"px";const ctx=canvas.getContext("2d"),img=ctx.createImageData(w,h);
+ let a=0,b=0;
+ for(let i=0;i<cur.length;i++){const x=!!prev&&prev[i]!==cur[i],y=!!next&&next[i]!==cur[i];if(x)a++;if(y)b++;let rgba=x&&y?[161,93,190,255]:x?[66,160,219,255]:y?[226,137,52,255]:cur[i]?[...Array.from({length:3},(_,j)=>parseInt(p.palette[cur[i]].slice(1+j*2,3+j*2),16)),100]:[0,0,0,0];img.data.set(rgba,i*4);}
+ ctx.putImageData(img,0,0);$("onion-info").textContent="青: 前との差 "+a+" / 橙: 次との差 "+b+" / 紫: 両方";
+}
 function render(){
  cursor=[Math.min(cursor[0],p.width-1),Math.min(cursor[1],p.height-1)];anchor=[Math.min(anchor[0],p.width-1),Math.min(anchor[1],p.height-1)];
  mask=new Set([...mask].filter(i=>i<p.width*p.height&&compiled.original[i]));
@@ -36,10 +44,10 @@ function render(){
  setOptions($("clip"),Object.keys(p.clips).map(k=>[k,k]),clipId);
  $("loop").checked=p.clips[clipId].loop;$("return").checked=p.clips[clipId].returnToBase;
  $("frames").replaceChildren();p.clips[clipId].frames.forEach((f,i)=>{const b=document.createElement("button");b.textContent=(i+1)+" / "+f.ms+"ms";b.setAttribute("aria-pressed",String(i===fi));b.onclick=()=>{fi=i;render();};$("frames").append(b);});
- const f=current(),t=f.poses?.[layerId]||{};$("ms").value=f.ms;$("dx").value=t.dx??0;$("dy").value=t.dy??0;$("visible").checked=t.visible??true;$("fx").checked=t.flipX??false;$("fy").checked=t.flipY??false;
+ const f=current(),t=f.poses?.[layerId]||{};$("ms").value=f.ms;$("dx").value=t.dx??0;$("dy").value=t.dy??0;$("visible").checked=t.visible??true;$("fx").checked=t.flipX??false;$("fy").checked=t.flipY??false;setOptions($("variant"),[["base","基本形"],...Object.keys(l?.variants||{}).map(k=>[k,k])],t.variant??"base");
  for(const k of ["layer-back","layer-front","set-anchor","apply-pose"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
- $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("clear-patch").disabled=!f.patch?.length;
+ $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase","add-template"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
  drawBoard();preview();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
@@ -65,7 +73,18 @@ $("add-frame").onclick=()=>{if(commit(q=>{q.clips[clipId].frames.splice(fi+1,0,c
 $("delete-frame").onclick=()=>commit(q=>{q.clips[clipId].frames.splice(fi,1);return q;});
 $("base-frame").onclick=()=>commit(q=>{q.clips[clipId].frames[fi]={ms:current().ms,poses:{}};return q;});
 $("apply-duration").onclick=()=>commit(q=>{q.clips[clipId].frames[fi].ms=Number($("ms").value);return q;});
-$("apply-pose").onclick=()=>commit(q=>{const f=q.clips[clipId].frames[fi];f.poses??={};f.poses[layerId]={dx:Number($("dx").value),dy:Number($("dy").value),visible:$("visible").checked,flipX:$("fx").checked,flipY:$("fy").checked};return q;});
+$("apply-pose").onclick=()=>commit(q=>{const f=q.clips[clipId].frames[fi];f.poses??={};f.poses[layerId]={dx:Number($("dx").value),dy:Number($("dy").value),visible:$("visible").checked,flipX:$("fx").checked,flipY:$("fy").checked,variant:$("variant").value};return q;});
+function moveFrame(d){const j=fi+d;if(j<0||j>=p.clips[clipId].frames.length)return;if(commit(q=>{const fs=q.clips[clipId].frames;[fs[fi],fs[j]]=[fs[j],fs[fi]];return q;})){fi=j;render();}}
+$("frame-left").onclick=()=>moveFrame(-1);$("frame-right").onclick=()=>moveFrame(1);
+$("onion").onchange=drawOnion;
+function selectedLayer(){return p.layers.find(l=>l.id===layerId);}
+function putVariant(pixels){$("variant-data").value=JSON.stringify(pixels);}
+$("copy-variant").onclick=()=>putVariant(selectedLayer().pixels);
+$("load-variant").onclick=()=>{const l=selectedLayer(),v=$("variant").value;putVariant(v==="base"?l.pixels:l.variants[v]);if(v!=="base")$("variant-id").value=v;};
+function editVariant(erase){try{const pixels=JSON.parse($("variant-data").value||"[]");if(!Array.isArray(pixels))throw Error("画素配列が必要");const [x,y]=cursor,v=Number($("under-color").value),next=pixels.filter(q=>!(Array.isArray(q)&&q[0]===x&&q[1]===y));if(!erase&&v)next.push([x,y,v]);putVariant(next);msg("形状の下書きを更新しました。保存で検証します。");}catch(e){msg("操作拒否: "+e.message);}}
+$("variant-pixel").onclick=()=>editVariant(false);$("variant-erase").onclick=()=>editVariant(true);
+$("save-variant").onclick=()=>{const name=$("variant-id").value.trim();if(commit(q=>L.setVariant(q,layerId,name,JSON.parse($("variant-data").value))))$("variant").value=name;};
+$("add-template").onclick=()=>{const name=$("clip-id").value.trim();if(commit(q=>L.template(q,layerId,$("template").value,name))){clipId=name;fi=0;render();}};
 $("clear-patch").onclick=()=>commit(q=>{delete q.clips[clipId].frames[fi].patch;return q;});
 $("play-motion").onclick=()=>{stop();player=Puppet.create(L.compile(p));player.mount(pv,{scale:Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height))))}).play(clipId);};
 $("pause-motion").onclick=preview;window.addEventListener("resize",drawBoard);
@@ -78,3 +97,6 @@ $("save-v2").onclick=async()=>{try{const q=await L.seal(p);saveJSON(q,q.id+".v2.
 $("save-v1").onclick=()=>{try{saveJSON(L.compile(p),p.id+".v1.puppet.json");msg("組込用素材を保存しました");}catch(e){msg(e.message);}};
 $("save-atlas").onclick=()=>{try{const a=E.atlas(compiled),c=document.createElement("canvas");c.width=a.width;c.height=a.height;const x=c.getContext("2d"),img=x.createImageData(a.width,a.height);a.pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});x.putImageData(img,0,0);c.toBlob(b=>{if(!b){msg("PNG出力失敗");return;}download(b,"sprites.png");saveJSON(a.metadata,"sprites.json");},"image/png");}catch(e){msg(e.message);}};
 render();
+if(location.hash==="#draft"){
+ try{const raw=sessionStorage.getItem("pixel-puppet:draft-transfer");if(!raw)throw Error("転送素材がありません");const q=L.migrate(JSON.parse(raw),"draft");replace(q);sessionStorage.removeItem("pixel-puppet:draft-transfer");history.replaceState(null,"",location.pathname+location.search);msg("描画した原画を転送しました。");}catch(e){msg("転送失敗: "+e.message);}
+}
