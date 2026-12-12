@@ -171,6 +171,26 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(core.compile(oldData),core.compile(require("../examples/c08.json")));
   assert.deepEqual(puppetErrors,[]);
   console.log("Motion Studio mask, pose, timeline, hash, v2 restore, v1/atlas export, C08 migration PASS");
+  // Direct draft transfer, shape variants and difference view.
+  await puppet.goto(url+"studio/index.html");
+  await puppet.locator("#board").focus();await puppet.keyboard.press("ArrowRight");await puppet.keyboard.press("ArrowDown");await puppet.keyboard.press("Space");
+  await puppet.locator("#send-motion").click();await puppet.getByText("描画した原画を転送しました。").waitFor();
+  assert.equal(await puppet.evaluate(()=>sessionStorage.getItem("pixel-puppet:draft-transfer")),null);
+  assert.deepEqual(await posePixel(1,1),[40,59,54,255]);
+  const transferBoard=puppet.locator("#mask-board"),tb=await transferBoard.boundingBox();
+  await transferBoard.click({position:{x:tb.width*1.5/16,y:tb.height*1.5/16}});
+  await puppet.locator("#part-id").fill("eye");await puppet.locator("#part-role").fill("eyes");await puppet.locator("#add-part").click();
+  await puppet.locator("#copy-variant").click();assert.deepEqual(JSON.parse(await puppet.locator("#variant-data").inputValue()),[[1,1,1]]);
+  await puppet.locator("#variant-data").fill("[]");await puppet.locator("#save-variant").click();
+  await puppet.locator("#clip-id").fill("blink");await puppet.locator("#template").selectOption("blink");await puppet.locator("#add-template").click();
+  assert.equal(await puppet.locator("#clip").inputValue(),"blink");
+  await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,1),[0,0,0,0]);
+  await puppet.locator("#onion").check();assert.equal(await puppet.locator("#onion-preview").isVisible(),true);
+  assert.deepEqual(await puppet.locator("#onion-preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(1,1,1,1).data)),[161,93,190,255]);
+  await puppet.locator("#frames button").nth(2).click();assert.deepEqual(await posePixel(1,1),[40,59,54,255]);
+  await puppet.locator("#onion").uncheck();assert.equal(await puppet.locator("#onion-preview").isVisible(),false);
+  assert.deepEqual(puppetErrors,[]);
+  console.log("Studio direct transfer, variant, blink template and frame differences PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
