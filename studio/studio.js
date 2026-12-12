@@ -22,7 +22,7 @@ function render(){
  if(drag&&["line","rect"].includes(tool)){const [x,y]=drag.start,[a,b]=cursor;ctx.strokeStyle="#337eaa";ctx.lineWidth=2;ctx.beginPath();if(tool==="line"){ctx.moveTo((x+.5)*z,(y+.5)*z);ctx.lineTo((a+.5)*z,(b+.5)*z);}else ctx.rect(Math.min(x,a)*z+1,Math.min(y,b)*z+1,(Math.abs(a-x)+1)*z-2,(Math.abs(b-y)+1)*z-2);ctx.stroke();}
  if(document.activeElement===board){ctx.strokeStyle="#1a719a";ctx.lineWidth=2;ctx.strokeRect(cursor[0]*z+1,cursor[1]*z+1,Math.max(1,z-2),Math.max(1,z-2));}
  const hist=draft.history();$("undo").disabled=!hist.undo||!!drag;$("redo").disabled=!hist.redo||!!drag;
- $("save-json").disabled=$("save-png").disabled=!!drag;
+ $("save-json").disabled=$("save-png").disabled=$("send-motion").disabled=!!drag;
  syncPalette(s);
 }
 function run(fn){try{if(drag)finish(false);seq++;fn();status("準備完了");render();}catch(e){status("操作拒否: "+e.message);render();}}
@@ -52,6 +52,7 @@ async function open(get){finish(false);const n=++seq;status("読み込み中");t
 $("file").onchange=()=>{const f=$("file").files[0];$("file").value="";if(f)open(async()=>{if(/\.json$/i.test(f.name)){if(f.size>4*1024*1024)throw Error("JSONが大きすぎます");return JSON.parse(await f.text());}return PuppetPNG.importPNG(f);});};
 $("cat").onclick=()=>open(async()=>{const r=await fetch("../examples/c08.json");if(!r.ok)throw Error("C08取得失敗");return r.json();});
 function download(b,name){const a=document.createElement("a"),url=URL.createObjectURL(b);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+$("send-motion").onclick=()=>{try{const asset=draft.asset();sessionStorage.setItem("pixel-puppet:draft-transfer",JSON.stringify(asset));location.assign("motion.html#draft");}catch(e){status("転送失敗: "+e.message+"。JSON保存を利用してください。");}};
 $("save-json").onclick=()=>run(()=>download(new Blob([JSON.stringify(draft.asset(),null,2)],{type:"application/json"}),"draft.puppet.json"));
 $("save-png").onclick=()=>run(()=>{draft.asset();preview.toBlob(b=>{if(b)download(b,"draft.png");},"image/png");});
 render();
