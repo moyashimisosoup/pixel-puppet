@@ -42,6 +42,7 @@ function create(project){
   const c=E.compile(project);
   let palette=c.palette.slice(),name=null,elapsed=0,loop=false,next=null,
       state="stopped",canvas=null,ctx=null,owned=false,scale=1,lastFrame=null,destroyed=false;
+  let motionQuery=null;
   const duration=n=>c.clips[n].frames.reduce((s,f)=>s+f.ms,0);
   function guard(){if(destroyed)throw Error("player destroyed");}
   function clip(n){if(!own(c.clips,n))throw Error("unknown clip: "+n);return c.clips[n];}
@@ -55,9 +56,23 @@ function create(project){
     }
   }
   function sync(){if(canvas&&state==="playing")add(api);else remove(api);}
-  function reduced(){return Boolean(root.matchMedia?.("(prefers-reduced-motion: reduce)").matches);}
+  function reduced(){return Boolean((motionQuery??root.matchMedia?.("(prefers-reduced-motion: reduce)"))?.matches);}
+  function motionChanged(){
+    if(canvas&&state==="playing"&&reduced()){state="paused";sync();}
+  }
+  function watchMotion(){
+    if(motionQuery)return;
+    motionQuery=root.matchMedia?.("(prefers-reduced-motion: reduce)")??null;
+    if(motionQuery?.addEventListener)motionQuery.addEventListener("change",motionChanged);
+    else motionQuery?.addListener?.(motionChanged);
+  }
+  function unwatchMotion(){
+    if(motionQuery?.removeEventListener)motionQuery.removeEventListener("change",motionChanged);
+    else motionQuery?.removeListener?.(motionChanged);
+    motionQuery=null;
+  }
   function unmount(){
-    remove(api);
+    unwatchMotion();remove(api);
     if(owned&&canvas)canvas.remove();
     canvas=null;ctx=null;owned=false;lastFrame=null;
   }
@@ -90,6 +105,7 @@ function create(project){
       cv.style.width=c.width*scale+"px";cv.style.height=c.height*scale+"px";
       cv.style.imageRendering="pixelated";
       if(!isCanvas)el.appendChild(cv);
+      watchMotion();
       if(state==="playing"&&reduced())state="paused";
       render(true);sync();return api;
     },
