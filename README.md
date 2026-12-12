@@ -30,6 +30,11 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - 描画から動作制作へ直接転送、前後コマ差分、部位形状、簡単な動作テンプレート。
 - [連携ガイド](docs/INTEGRATION_GUIDE.md)・`node tools/build-consumer.cjs NEW_OUTPUT_DIR` で固定commit・SHA-256付き独立評価パッケージ。正式配布ではない。
 
+## E4–E6 共通利用（評価）
+- [Shortcut Cat固定版受入試験](docs/SHORTCUT_CAT_PILOT.md)（本体変更なし）
+- [Pixel UI Kit](examples/ui-kit.html)・[仕様](docs/UI_KIT.md)
+- [素材ライブラリ](library/index.html)（合成3素材・権利未確定）・[AI制作CLI](docs/AI_AUTHORING.md)
+
 ## 開発・検証
 Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 
