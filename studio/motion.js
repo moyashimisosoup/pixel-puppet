@@ -59,7 +59,7 @@ board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId){
 board.onkeydown=e=>{const ds={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(ds[e.key]){e.preventDefault();cursor=[Math.max(0,Math.min(p.width-1,cursor[0]+ds[e.key][0])),Math.max(0,Math.min(p.height-1,cursor[1]+ds[e.key][1]))];drawBoard();}else if(e.key===" "){e.preventDefault();visit(cursor,!mask.has(cursor[1]*p.width+cursor[0]));drawBoard();}};
 function setMode(m){mode=m;$("mask-mode").setAttribute("aria-pressed",String(m==="mask"));$("anchor-mode").setAttribute("aria-pressed",String(m==="anchor"));}
 $("mask-mode").onclick=()=>setMode("mask");$("anchor-mode").onclick=()=>setMode("anchor");$("clear-mask").onclick=()=>{mask.clear();drawBoard();};
-$("add-part").onclick=()=>{const name=$("part-id").value.trim(),role=$("part-role").value.trim();if(commit(q=>L.cut(q,name,[...mask].sort((a,b)=>a-b),anchor,role))){mask.clear();layerId=name;render();}};
+$("add-part").onclick=()=>{const name=$("part-id").value.trim(),role=$("part-role").value.trim();if(commit(q=>L.cut(q,name,[...mask].sort((a,b)=>a-b),anchor,role))){mask.clear();putVariant([]);layerId=name;render();}};
 $("layer").onchange=e=>{putVariant([]);layerId=e.target.value;const l=p.layers.find(l=>l.id===layerId);if(l)anchor=l.anchor.slice();render();};
 $("set-anchor").onclick=()=>commit(q=>{q.layers.find(l=>l.id===layerId).anchor=anchor.slice();return q;});
 function reorder(d){commit(q=>{const i=q.layers.findIndex(l=>l.id===layerId),j=i+d;if(j<0||j>=q.layers.length)return q;[q.layers[i],q.layers[j]]=[q.layers[j],q.layers[i]];return q;});}
