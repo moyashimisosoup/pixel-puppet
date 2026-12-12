@@ -77,6 +77,23 @@ const server=http.createServer((req,res)=>{
     p.destroy();result.removed=holder.children.length===0;holder.remove();return result;
   });
   assert.deepEqual(details,{width:2,css:"8px",smoothing:false,pixels:[17,34,51,255,0,0,0,0],removed:true});
+  // A live OS preference change must pause an already-running mounted player.
+  await puppet.emulateMedia({reducedMotion:"no-preference"});
+  await puppet.evaluate(()=>{
+    const holder=document.createElement("div");holder.id="motion-pref-test";document.body.append(holder);
+    window.motionPrefTest=Puppet.create({version:1,width:2,height:1,palette:["#00000000","#112233ff"],rows:["10"],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]}}});
+    window.motionPrefTest.mount(holder).play("idle");
+  });
+  await puppet.emulateMedia({reducedMotion:"reduce"});
+  await puppet.waitForFunction(()=>window.motionPrefTest.snapshot().state==="paused");
+  const frozen=await puppet.evaluate(()=>window.motionPrefTest.snapshot().elapsed);
+  await puppet.evaluate(()=>window.motionPrefTest.resume().advance(100));
+  assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().elapsed),frozen);
+  await puppet.emulateMedia({reducedMotion:"no-preference"});
+  assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().state),"paused");
+  await puppet.evaluate(()=>{window.motionPrefTest.resume();});
+  assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().state),"playing");
+  await puppet.evaluate(()=>{window.motionPrefTest.destroy();document.getElementById("motion-pref-test").remove();delete window.motionPrefTest;});
   await puppet.locator("#cat-hop").click();await puppet.locator("#icon-play").click();
   await puppet.locator("#cat-stop").click();await puppet.locator("#icon-stop").click();
   assert.deepEqual(puppetErrors,[]);
