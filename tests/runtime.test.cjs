@@ -38,3 +38,28 @@ test("C08 runtime matches every compiled frame, including legacy 36",()=>{
  }
  p.destroy();
 });
+
+test("mounted runtime pauses on live reduced motion, never auto-resumes, and releases listeners",()=>{
+ const original={matchMedia:globalThis.matchMedia,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
+ const listeners=new Set(),pending=new Set();let seq=0;
+ const media={matches:false,addEventListener(type,fn){assert.equal(type,"change");listeners.add(fn);},removeEventListener(type,fn){assert.equal(type,"change");listeners.delete(fn);}};
+ const change=matches=>{media.matches=matches;for(const fn of [...listeners])fn({matches});};
+ const canvas=()=>({tagName:"CANVAS",ownerDocument:{},style:{},getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){}};}});
+ let p,q;
+ try{
+  globalThis.matchMedia=()=>media;
+  globalThis.requestAnimationFrame=()=>{pending.add(++seq);return seq;};
+  globalThis.cancelAnimationFrame=id=>pending.delete(id);
+  p=P.create(make());q=P.create(make());
+  p.mount(canvas()).play("hop");q.mount(canvas()).play("idle");
+  assert.equal(listeners.size,2);assert.equal(pending.size,1);
+  p.advance(20);change(true);
+  assert.equal(p.snapshot().state,"paused");assert.equal(p.snapshot().elapsed,20);assert.equal(q.snapshot().state,"paused");assert.equal(pending.size,0);
+  p.resume().advance(10);assert.equal(p.snapshot().elapsed,20);
+  change(false);assert.equal(p.snapshot().state,"paused");assert.equal(pending.size,0);
+  p.resume().advance(10);assert.equal(p.snapshot().elapsed,30);
+  p.mount(canvas());assert.equal(listeners.size,2);
+  q.destroy();assert.equal(listeners.size,1);
+  p.destroy();assert.equal(listeners.size,0);assert.equal(pending.size,0);
+ }finally{p?.destroy();q?.destroy();for(const [k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
+});
