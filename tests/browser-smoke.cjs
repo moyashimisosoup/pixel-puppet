@@ -215,7 +215,7 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#sample").click();await puppet.getByText("未確定の形状を保存するか、下書きを破棄してください。",{exact:true}).waitFor();
   assert.equal(await puppet.locator("#layer").inputValue(),"eye");
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#layer").inputValue(),"eye");
-  await puppet.locator("#checkpoint-save").click();assert.equal(await puppet.evaluate(()=>localStorage.getItem("pixel-puppet:checkpoint:motion")),null);
+  await puppet.locator("#checkpoint-save").click();assert.equal(await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"motion")),null);
   await puppet.locator("#copy-variant").click();assert.deepEqual(JSON.parse(await puppet.locator("#variant-data").inputValue()),[]);
   await puppet.locator("#save-variant").click();assert.equal(await puppet.locator("#shape-dirty").getAttribute("data-dirty"),"false");
   await puppet.locator("#copy-variant").click();assert.equal(await puppet.locator("#shape-dirty").getAttribute("data-dirty"),"true");
