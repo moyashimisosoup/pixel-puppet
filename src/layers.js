@@ -20,10 +20,16 @@ function model(p){
  function index(x,y){if(!int(x,0,w-1)||!int(y,0,h-1))fail("layer coordinate out of bounds");return y*w+x;}
  for(const l of p.layers){
   if(!obj(l)||!id(l.id)||layers.has(l.id)||!Array.isArray(l.anchor)||l.anchor.length!==2||!Array.isArray(l.pixels)||!l.pixels.length||l.pixels.length>n)fail("invalid layer");
-  index(...l.anchor);const seen=new Set();
+  index(...l.anchor);
   if(l.role!==undefined&&!id(l.role))fail("invalid role");
-  for(const q of l.pixels){if(!Array.isArray(q)||q.length!==3||!int(q[2],1,c.palette.length-1))fail("invalid layer pixel");const i=index(q[0],q[1]);if(seen.has(i))fail("duplicate layer pixel");seen.add(i);}
-  count+=l.pixels.length;if(count>n*4)fail("too many layer pixels");layers.set(l.id,l);
+  function checkPixels(pixels,allowEmpty=false){
+   if(!Array.isArray(pixels)||(!allowEmpty&&!pixels.length)||pixels.length>n)fail("invalid variant pixels");
+   const seen=new Set();for(const q of pixels){if(!Array.isArray(q)||q.length!==3||!int(q[2],1,c.palette.length-1))fail("invalid layer pixel");const i=index(q[0],q[1]);if(seen.has(i))fail("duplicate layer pixel");seen.add(i);}
+   count+=pixels.length;if(count>n*4)fail("too many layer pixels");
+  }
+  checkPixels(l.pixels);
+  if(l.variants!==undefined){if(!obj(l.variants)||Object.keys(l.variants).length>16)fail("invalid variants");for(const [name,pixels] of Object.entries(l.variants)){if(!id(name)||name==="base")fail("invalid variant name");checkPixels(pixels,true);}}
+  layers.set(l.id,l);
  }
  function compose(poses={},order=p.layers.map(l=>l.id)){
   if(!obj(poses)||Object.keys(poses).some(k=>!layers.has(k)))fail("unknown pose layer");
@@ -31,11 +37,13 @@ function model(p){
   const out=b.slice();
   for(const k of order){
    const l=layers.get(k),t=own(poses,k)?poses[k]:{};
-   if(!obj(t)||Object.keys(t).some(k=>!["dx","dy","visible","flipX","flipY"].includes(k)))fail("invalid pose");
+   if(!obj(t)||Object.keys(t).some(k=>!["dx","dy","visible","flipX","flipY","variant"].includes(k)))fail("invalid pose");
    const {dx=0,dy=0,visible=true,flipX=false,flipY=false}=t;
    if(!int(dx,-w,w)||!int(dy,-h,h)||[visible,flipX,flipY].some(v=>typeof v!=="boolean"))fail("invalid pose values");
+   const variant=t.variant??"base";
+   if(typeof variant!=="string"||(variant!=="base"&&!own(l.variants||{},variant)))fail("unknown variant");
    if(!visible)continue;
-   for(const [x,y,v] of l.pixels)out[index((flipX?2*l.anchor[0]-x:x)+dx,(flipY?2*l.anchor[1]-y:y)+dy)]=v;
+   for(const [x,y,v] of (variant==="base"?l.pixels:l.variants[variant]))out[index((flipX?2*l.anchor[0]-x:x)+dx,(flipY?2*l.anchor[1]-y:y)+dy)]=v;
   }
   return out;
  }
@@ -99,5 +107,24 @@ async function hash(p){
  return "sha256:"+Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function seal(p){compile(p);const value=await hash(p);if(p.originalHash!==undefined&&p.originalHash!==value)fail("original hash mismatch");return {...clone(p),originalHash:value};}
-return Object.freeze({compile,migrate,cut,underlay,seal,hash});
+function setVariant(p,layer,name,pixels){
+ if(!id(name)||name==="base")fail("invalid variant name");
+ const q=clone(p),l=q.layers.find(l=>l.id===layer);if(!l)fail("unknown layer");
+ l.variants??={};l.variants[name]=clone(pixels);compile(q);return q;
+}
+function template(p,layer,kind,name){
+ if(!id(name)||own(p.clips,name))fail("invalid or duplicate clip name");
+ const l=p.layers.find(l=>l.id===layer);if(!l)fail("select a layer");
+ const pose=(ms,t)=>({ms,poses:{[layer]:t}});
+ const rest=ms=>({ms,poses:{}});
+ let frames;
+ if(kind==="blink"){
+  if(l.role!=="eyes"||!own(l.variants||{},"closed"))fail("blink requires role eyes and closed variant");
+  frames=[rest(900),pose(100,{variant:"closed"}),rest(100)];
+ }else if(kind==="bob")frames=[rest(250),pose(100,{dy:-1}),rest(250)];
+ else if(kind==="sway")frames=[rest(250),pose(150,{dx:-1}),pose(150,{dx:1}),rest(250)];
+ else fail("unknown template");
+ const q=clone(p);q.clips[name]={loop:true,returnToBase:true,frames};compile(q);return q;
+}
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template});
 });
