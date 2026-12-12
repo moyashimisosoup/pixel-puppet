@@ -27,3 +27,20 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser-smoke.cjs
+  consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: moyashimisosoup/shortcut-cat
+          ref: c70a2f34e69f8fc24cee2a72d78031256bd313d3
+          path: .consumer-check
+          persist-credentials: false
+      - run: node tools/check-shortcut-cat.cjs .consumer-check

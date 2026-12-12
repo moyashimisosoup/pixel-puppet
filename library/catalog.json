@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "scope": "internal-evaluation",
+  "assets": [
+    {
+      "id": "spark",
+      "revision": 1,
+      "file": "spark.puppet.json",
+      "tags": [
+        "effect",
+        "icon"
+      ],
+      "clips": [
+        "idle",
+        "flash"
+      ],
+      "license": "pending",
+      "provenance": "synthetic project-authored evaluation sample"
+    },
+    {
+      "id": "heart",
+      "revision": 1,
+      "file": "heart.puppet.json",
+      "tags": [
+        "icon",
+        "reward"
+      ],
+      "clips": [
+        "idle",
+        "glow"
+      ],
+      "license": "pending",
+      "provenance": "synthetic project-authored evaluation sample"
+    },
+    {
+      "id": "chest",
+      "revision": 1,
+      "file": "chest.puppet.json",
+      "tags": [
+        "prop",
+        "reward"
+      ],
+      "clips": [
+        "idle",
+        "open"
+      ],
+      "license": "pending",
+      "provenance": "synthetic project-authored evaluation sample"
+    }
+  ]
+}

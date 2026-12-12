@@ -1,0 +1,15 @@
+/* Optional native HTML UI skin. No JS needed for control semantics. */
+.pp-theme{--pp-ink:#34493f;--pp-paper:#f5f4e8;--pp-accent:#b0c6ac;--pp-shadow:#698274;color:var(--pp-ink);font:inherit}
+.pp-panel,.pp-button,.pp-bubble{color:var(--pp-ink);background:var(--pp-paper);border:3px solid var(--pp-ink);border-radius:0;box-shadow:3px 3px 0 var(--pp-shadow);padding:12px}
+.pp-button{font:inherit;background:var(--pp-accent);min-height:44px;cursor:pointer}
+.pp-button:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--pp-shadow)}
+.pp-button:disabled{opacity:.55;cursor:default}
+.pp-theme :focus-visible{outline:3px solid #176a9a;outline-offset:4px}
+.pp-bubble{position:relative;margin-bottom:14px}
+.pp-bubble:after{content:"";position:absolute;width:9px;height:9px;left:18px;bottom:-9px;background:var(--pp-paper);border-right:3px solid var(--pp-ink);border-bottom:3px solid var(--pp-ink)}
+.pp-meter{width:100%;height:20px;accent-color:var(--pp-shadow)}
+.pp-check{min-width:22px;min-height:22px;accent-color:var(--pp-ink);vertical-align:middle}
+.pp-badge{display:inline-block;background:var(--pp-accent);border:2px solid var(--pp-ink);padding:2px 7px;font-variant-numeric:tabular-nums}
+.pp-loader{display:inline-block;width:8px;height:8px;background:var(--pp-ink);box-shadow:10px 0 var(--pp-shadow),20px 0 var(--pp-accent);margin-right:20px;animation:pp-load .8s steps(2,end) infinite}
+@keyframes pp-load{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.pp-loader{animation:none}.pp-button:active:not(:disabled){transform:none}}

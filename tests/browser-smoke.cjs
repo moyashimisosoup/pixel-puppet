@@ -191,6 +191,18 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#onion").uncheck();assert.equal(await puppet.locator("#onion-preview").isVisible(),false);
   assert.deepEqual(puppetErrors,[]);
   console.log("Studio direct transfer, variant, blink template and frame differences PASS");
+  await puppet.goto(url+"examples/ui-kit.html");
+  await puppet.locator("#frame-info").getByText("40 × 12 px").waitFor();
+  const corners=()=>puppet.locator("#frame").evaluate(c=>{const ctx=c.getContext("2d");return [[0,0],[c.width-1,0],[0,c.height-1],[c.width-1,c.height-1],[1,0]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));});
+  const beforeCorners=await corners();await puppet.locator("#frame-width").evaluate(el=>{el.value=55;el.dispatchEvent(new Event("input"));});
+  assert.equal(await puppet.locator("#frame").evaluate(c=>c.width),55);assert.deepEqual(await corners(),beforeCorners);
+  await puppet.locator("#add").focus();await puppet.keyboard.press("Enter");assert.equal(await puppet.locator("#meter").evaluate(el=>el.value),40);
+  await puppet.locator("#sound").uncheck();await puppet.locator("#add").click();assert.equal(await puppet.locator("#meter").evaluate(el=>el.value),50);
+  await puppet.goto(url+"library/index.html");await puppet.getByText("3素材",{exact:true}).waitFor();assert.equal(await puppet.locator("#assets canvas").count(),3);
+  await puppet.getByRole("button",{name:"glow",exact:true}).click();
+  const assetDownload=puppet.waitForEvent("download");await puppet.locator("#assets a").first().click();const downloaded=await assetDownload;core.compile(JSON.parse(fs.readFileSync(await downloaded.path(),"utf8")));
+  assert.deepEqual(puppetErrors,[]);
+  console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
