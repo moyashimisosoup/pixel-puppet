@@ -81,6 +81,7 @@ function cut(p,name,cells,anchor,role){
  const q=clone(p),base=Uint8Array.from(q.baseRows.join(""),v=>parseInt(v,16)),used=new Set(p.layers.flatMap(l=>l.pixels.map(([x,y])=>y*m.w+x)));
  const pixels=cells.map(i=>{if(!int(i,0,m.n-1)||!m.c.original[i]||used.has(i))fail("mask must select unassigned opaque pixels");base[i]=0;return [i%m.w,Math.floor(i/m.w),m.c.original[i]];});
  q.baseRows=rows(base,m.w,m.h);q.layers.push({id:name,anchor:anchor.slice(),pixels,...(role?{role}:{})});
+ for(const cl of Object.values(q.clips))for(const f of cl.frames)if(f.order!==undefined)f.order.push(name);
  compile(q);return q;
 }
 function underlay(p,x,y,color){
