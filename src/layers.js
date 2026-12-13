@@ -10,6 +10,27 @@ const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const rows=(a,w,h)=>Array.from({length:h},(_,y)=>Array.from(a.subarray(y*w,(y+1)*w),v=>v.toString(16)).join(""));
 const baseClip={loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]};
 function plain(p){return {version:1,width:p.width,height:p.height,palette:p.palette,rows:p.rows,locked:p.locked||[],parts:{},clips:{idle:baseClip}};}
+function validateRigLinks(layers,links){
+ if(!Array.isArray(layers)||layers.length>32||!Array.isArray(links)||links.length>layers.length)fail("invalid parent links");
+ const known=new Set(layers.map(l=>l.id)),parent=new Map();
+ for(const edge of links){
+  if(!Array.isArray(edge)||edge.length!==2)fail("invalid link");
+  const [child,root]=edge;
+  if(!known.has(child)||!known.has(root)||child===root||parent.has(child))fail("invalid or duplicate child link");
+  parent.set(child,root);
+ }
+ for(const name of known){
+  let k=name;const seen=new Set();
+  while(parent.has(k)){if(seen.has(k))fail("cyclic parent links");seen.add(k);k=parent.get(k);}
+ }
+ return parent;
+}
+function setRigLinks(p,links){
+ compile(p);const parent=validateRigLinks(p.layers,links),q=clone(p);
+ const ordered=p.layers.filter(l=>parent.has(l.id)).map(l=>[l.id,parent.get(l.id)]);
+ if(ordered.length)q.rigLinks=ordered;else delete q.rigLinks;
+ compile(q);return q;
+}
 function model(p){
  if(!obj(p)||p.version!==2||!id(p.id)||!int(p.revision,1,1000000))fail("invalid v2 asset identity");
  if(p.originalHash!==undefined&&!/^sha256:[0-9a-f]{64}$/.test(p.originalHash))fail("invalid original hash");
@@ -47,6 +68,7 @@ function model(p){
   }
   return out;
  }
+ if(Object.hasOwn(p,"rigLinks"))validateRigLinks(p.layers,p.rigLinks);
  if(!same(compose(),c.original))fail("rest composition differs from original");
  return {c,w,h,n,compose,index};
 }
@@ -166,5 +188,5 @@ function combine(p,first,second,mode,name){
  q.clips[name]={loop:a.loop&&b.loop,returnToBase:mode==="parallel"?a.returnToBase&&b.returnToBase:b.returnToBase,frames};
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine});
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks});
 });

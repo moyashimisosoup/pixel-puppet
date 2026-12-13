@@ -4,25 +4,11 @@
 const fail=m=>{throw Error(m);},own=(o,k)=>Object.hasOwn(o,k);
 const id=s=>typeof s==="string"&&/^[a-z][a-z0-9_-]{0,39}$/.test(s)&&!["constructor","prototype","__proto__"].includes(s);
 const clone=x=>JSON.parse(JSON.stringify(x));
-function hierarchy(layers,links){
- if(!Array.isArray(layers)||layers.length>32||!Array.isArray(links)||!links.length||links.length>layers.length)fail("select at least one parent/child link");
- const known=new Set(layers.map(l=>l.id)),parent=new Map();
- for(const edge of links){
-  if(!Array.isArray(edge)||edge.length!==2)fail("invalid link");
-  const [child,root]=edge;
-  if(!known.has(child)||!known.has(root)||child===root||parent.has(child))fail("invalid or duplicate child link");
-  parent.set(child,root);
- }
- for(const name of known){
-  let k=name;const seen=new Set();
-  while(parent.has(k)){if(seen.has(k))fail("cyclic parent links");seen.add(k);k=parent.get(k);}
- }
- return parent;
-}
 function bake(p,source,name,links){
  L.compile(p);
  if(!id(name)||own(p.clips,name)||!own(p.clips,source))fail("invalid or duplicate clip selection");
- const parent=hierarchy(p.layers,links),layers=new Map(p.layers.map(l=>[l.id,l])),cl=p.clips[source];
+ const parent=L.validateRigLinks(p.layers,links===undefined?(p.rigLinks??[]):links);if(!parent.size)fail("select at least one parent/child link");
+ const layers=new Map(p.layers.map(l=>[l.id,l])),cl=p.clips[source];
  const frames=cl.frames.map(f=>{
   if(f.patch?.length||f.order!==undefined)fail("linked motion requires pure poses (no raster patch or custom order)");
   const local=f.poses||{},world=new Map();

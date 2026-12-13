@@ -40,3 +40,6 @@ Authoring-only bounded dictionary compression; exact indexed frames, delays and 
 
 ## E20 linked motion
 Optional temporary hierarchy in Motion Studio, new ordinary v2 clip only. Parent/child affine integer translation/reflection, inherited visibility, compiler validation, no live runtime dependency. See LINKED_MOTION.md. External tool execution and physical device testing remain pending.
+
+## E21 saved rig links
+Optional validated v2 metadata, stored with existing asset/workspace/library and excluded from v1 export. Explicit metadata edits are undoable; no implicit transform, no separate registry, no auto retargeting. Older v2 editors may ignore metadata. See LINKED_MOTION.md. Physical device testing remains pending.

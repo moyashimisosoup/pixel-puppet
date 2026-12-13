@@ -41,3 +41,22 @@ test("identity links preserve every original frame; result remains ordinary v2",
  const p=fixture(),q=R.bake(p,"idle","linked",[["ear","head"],["head","body"]]);
  assert.deepEqual(frame(q,"linked",0),frame(p,"idle",0));assert.equal(q.version,2);assert.equal(Object.hasOwn(q,"rig"),false);
 });
+
+test("persistent links are validated authoring metadata, never implicitly applied",async()=>{
+ const p=fixture();p.clips.motion={loop:true,returnToBase:true,frames:[{ms:80,poses:{body:{dy:-1}}},{ms:100,poses:{}}]};
+ const before=await L.seal(p),q=L.setRigLinks(before,[["ear","head"],["head","body"]]);
+ assert.deepEqual(q.rigLinks,[["head","body"],["ear","head"]]);
+ assert.deepEqual(L.compile(q),L.compile(before));assert.equal((await L.seal(q)).originalHash,before.originalHash);
+ assert.equal(Object.hasOwn(L.compile(q),"rigLinks"),false);assert.equal(Object.hasOwn(before,"rigLinks"),false);
+ const restored=await L.seal(JSON.parse(JSON.stringify(q))),baked=R.bake(restored,"motion","linked");
+ assert.deepEqual(baked.rigLinks,q.rigLinks);assert.equal(frame(baked,"linked",0)[3*9+6],3);
+ const cleared=L.setRigLinks(baked,[]);assert.equal(Object.hasOwn(cleared,"rigLinks"),false);assert.deepEqual(L.compile(cleared),L.compile(baked));
+});
+test("malformed persisted links and missing or renamed parts refuse compilation",async()=>{
+ const p=fixture();for(const links of [null,{},[["head","missing"]],[["head","head"]],[["head","body"],["body","head"]],[["head","body"],["head","ear"]]]){
+  const q={...p,rigLinks:links};assert.throws(()=>L.compile(q));await assert.rejects(L.seal(q));
+ }
+ const q=L.setRigLinks(p,[["head","body"]]);q.layers.find(l=>l.id==="body").id="other";
+ assert.throws(()=>L.compile(q),/link/);
+ assert.throws(()=>R.bake(p,"idle","linked"),/select at least one/);
+});
