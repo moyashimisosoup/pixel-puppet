@@ -437,6 +437,17 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=smooth-breath]").count(),0);
   await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#clip option[value=smooth-breath]").count(),1);
   assert.deepEqual(puppetErrors,[]);console.log("E22 integer tween UI: endpoints, total time, export, final frame guard and undo/redo PASS");
+  const recipeAsset=JSON.parse(rigBytes);recipeAsset.layers.find(l=>l.id==="ear").role="body";
+  await puppet.locator("#asset-file").setInputFiles({name:"recipe.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(recipeAsset))});await puppet.getByText("素材を読み込みました",{exact:true}).waitFor();
+  await puppet.locator("#recipe-kind").selectOption("sleep");assert.equal(await puppet.locator("#recipe-preview-button").isDisabled(),true);
+  await puppet.locator("#recipe-kind").selectOption("breath");await puppet.locator("#clip-id").fill("recipe-breath");await puppet.locator("#recipe-preview-button").click();
+  assert.equal(await puppet.locator("#recipe-preview").isVisible(),true);assert.equal(await puppet.locator("#clip option[value=recipe-breath]").count(),0);
+  await puppet.locator("#recipe-next").click();assert.deepEqual(await puppet.locator("#recipe-canvas").evaluate(c=>[...c.getContext("2d").getImageData(1,0,1,1).data]),[52,73,63,255]);
+  await puppet.locator("#recipe-cancel").click();assert.equal(await puppet.locator("#recipe-preview").isVisible(),false);
+  await puppet.locator("#recipe-preview-button").click();await puppet.locator("#recipe-accept").click();assert.equal(await puppet.locator("#clip").inputValue(),"recipe-breath");
+  await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=recipe-breath]").count(),0);
+  await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#clip option[value=recipe-breath]").count(),1);
+  assert.deepEqual(puppetErrors,[]);console.log("E23b semantic recipes: missing role, preview pixels, cancel, explicit adoption and undo/redo PASS");
   await puppet.goto(url+"studio/index.html");
   const drawingPixel=(x,y)=>puppet.locator("#preview").evaluate((c,p)=>[...c.getContext("2d").getImageData(...p,1,1).data],[x,y]);
   await puppet.locator("#board").focus();await puppet.keyboard.press("Space");await puppet.keyboard.press("ArrowRight");await puppet.keyboard.press("Space");await puppet.locator("#undo").click();

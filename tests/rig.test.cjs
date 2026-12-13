@@ -90,3 +90,31 @@ test("E23a local templates are reusable; unknown composition remains unknown",()
  assert.throws(()=>R.bake(s,"unknown","again"),/unknown pose space/);
  const t=L.tween(q,"breath",0,2,"linear","local");assert.equal(L.poseSpace(t.clips.local),"local");
 });
+
+test("E23b recipes bind semantic roles, preserve source and optionally bake saved links",()=>{
+ const p=fixture();p.layers.find(l=>l.id==="body").role="body";p.layers.find(l=>l.id==="head").role="head";p.layers.find(l=>l.id==="ear").role="tail";
+ const source=L.setRigLinks(p,[["head","body"]]),before=JSON.stringify(source);
+ const q=R.recipe(source,"breath",{body:"body"},"breathing",true);
+ assert.equal(JSON.stringify(source),before);assert.deepEqual(Object.keys(q.clips),["idle","breathing"]);
+ assert.equal(L.poseSpace(q.clips.breathing),"baked");assert.equal(frame(q,"breathing",1)[3*9+2],1);
+ assert.throws(()=>R.bake(q,"breathing","again",undefined,true),/already linked/);
+ const r=R.recipe(source,"surprise",{head:"head",tail:"ear"},"surprise");
+ assert.equal(r.clips.surprise.loop,false);assert.equal(L.poseSpace(r.clips.surprise),"local");
+ assert.deepEqual(frame(r,"surprise",r.clips.surprise.frames.length-1),E.compile(L.compile(r)).original);
+ assert.throws(()=>R.recipe(source,"turn",{head:"ear"},"wrong"),/missing role/);
+ assert.throws(()=>R.recipe(source,"sleep",{eyes:"head"},"wrong"),/missing role/);
+});
+test("E23b required variants and distinct feet are enforced, sleep/wake endpoints exact",()=>{
+ const p=fixture();p.layers[0].role="body";p.layers[1].role="eyes";p.layers[2].role="foot";
+ assert.throws(()=>R.recipe(p,"sleep",{eyes:p.layers[1].id},"sleep"),/missing variant/);
+ p.layers[1].variants={closed:[]};const q=R.recipe(p,"sleep",{eyes:p.layers[1].id},"sleep");
+ assert.equal(q.clips.sleep.returnToBase,false);assert.equal(q.clips.sleep.frames[1].poses[p.layers[1].id].variant,"closed");
+ const r=R.recipe(q,"wake",{eyes:p.layers[1].id},"wake");
+ assert.deepEqual(frame(r,"wake",1),E.compile(L.compile(r)).original);
+ assert.throws(()=>R.recipe(p,"walk",{left:"ear",right:"ear"},"walk"),/distinct/);
+ p.layers[0].role="foot";for(const l of [p.layers[0],p.layers[2]])l.variants={step:l.pixels.map(([x,y,c])=>[x,y+1,c])};
+ const w=R.recipe(p,"walk",{left:p.layers[0].id,right:p.layers[2].id},"walk");
+ assert.deepEqual(Object.keys(w.clips.walk.frames[1].poses),[p.layers[0].id]);
+ assert.deepEqual(Object.keys(w.clips.walk.frames[3].poses),[p.layers[2].id]);
+ assert.deepEqual(frame(w,"walk",4),E.compile(L.compile(w)).original);
+});
