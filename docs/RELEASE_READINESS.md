@@ -43,3 +43,6 @@ Optional temporary hierarchy in Motion Studio, new ordinary v2 clip only. Parent
 
 ## E21 saved rig links
 Optional validated v2 metadata, stored with existing asset/workspace/library and excluded from v1 export. Explicit metadata edits are undoable; no implicit transform, no separate registry, no auto retargeting. Older v2 editors may ignore metadata. See LINKED_MOTION.md. Physical device testing remains pending.
+
+## E22 integer in-between frames
+Explicit new clip, adjacent pure poses, 1–32 samples, four curves, 16ms minimum and exact duration preservation. Existing compiler validates all intermediate frames. No automatic rig application or Runtime changes. See INTEGER_TWEEN.md.

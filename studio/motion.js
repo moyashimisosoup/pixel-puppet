@@ -73,7 +73,7 @@ function render(){
  for(const k of ["layer-back","layer-front","set-anchor","apply-pose"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
  $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase","add-template"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
- renderRig();drawBoard();preview();renderShape();
+ renderRig();renderTween();drawBoard();preview();renderShape();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
 function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!compiled.original[i]||p.layers.some(l=>l.pixels.some(([x,y])=>x===pt[0]&&y===pt[1])))return;if(add)mask.add(i);else mask.delete(i);}
@@ -323,3 +323,18 @@ $("rig-bake").onclick=()=>{
 };
 
 $("rig-clear").onclick=()=>{if(!allowShapeExit()||!workspaceIdle())return;if(commit(q=>L.setRigLinks(q,[])))msg("親子設定を解除しました。生成済みの動作は変わりません。");};
+
+function renderTween(){
+ const a=current(),b=p.clips[clipId].frames[fi+1],count=Number($("tween-count").value);
+ const pure=f=>f&&!f.patch?.length&&f.order===undefined;
+ const max=b&&pure(a)&&pure(b)?Math.max(0,Math.min(32,Math.floor(a.ms/16)-1,256-p.clips[clipId].frames.length)):0;
+ const valid=Number.isInteger(count)&&count>=1&&count<=max;
+ $("tween-create").disabled=!valid;
+ $("tween-info").textContent=!b?"最後のコマには次のコマがありません。":!pure(a)||!pure(b)?"画素差分・個別重なり順を含む区間は対象外です。":"コマ "+(fi+1)+" → "+(fi+2)+" / 分割する時間 "+a.ms+"ms / 追加可能 "+max+"コマ"+(valid?" / 各 "+Math.floor(a.ms/(count+1))+"〜"+Math.ceil(a.ms/(count+1))+"ms":"");
+}
+$("tween-count").oninput=renderTween;
+$("tween-create").onclick=()=>{
+ if(!allowShapeExit()||!workspaceIdle())return;
+ const name=$("clip-id").value.trim(),source=clipId,index=fi,count=Number($("tween-count").value),curve=$("tween-curve").value;
+ if(commit(q=>L.tween(q,source,index,count,curve,name))){clipId=name;fi=index;render();msg("中間コマを追加しました。元の動作と総時間は保持されています。");}
+};

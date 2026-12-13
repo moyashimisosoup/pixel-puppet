@@ -188,5 +188,37 @@ function combine(p,first,second,mode,name){
  q.clips[name]={loop:a.loop&&b.loop,returnToBase:mode==="parallel"?a.returnToBase&&b.returnToBase:b.returnToBase,frames};
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks});
+// E22: subdivide the selected adjacent frame's dwell into integer samples.
+// Destination frame and its dwell are untouched; total clip duration is unchanged.
+function tween(p,source,index,count,curve,name){
+ compile(p);
+ if(!id(name)||own(p.clips,name)||!own(p.clips,source))fail("invalid or duplicate clip name");
+ const cl=p.clips[source];
+ if(!int(index,0,cl.frames.length-2)||!int(count,1,32)||!["linear","ease-in","ease-out","ease-in-out"].includes(curve))fail("invalid tween selection");
+ const a=cl.frames[index],b=cl.frames[index+1];
+ if([a,b].some(f=>f.patch?.length||f.order!==undefined))fail("tween requires pure poses (no raster patch or custom order)");
+ const n=count+1;
+ if(a.ms<n*16)fail("source frame too short for 16 ms minimum");
+ if(cl.frames.length+count>256)fail("too many tween frames");
+ const pose=t=>({dx:t?.dx??0,dy:t?.dy??0,visible:t?.visible??true,flipX:t?.flipX??false,flipY:t?.flipY??false,variant:t?.variant??"base"});
+ const keys=[...new Set([...Object.keys(a.poses||{}),...Object.keys(b.poses||{})])];
+ // Nearest integer, half away from zero, independent of traversal direction.
+ const round=x=>Math.sign(x)*Math.floor(Math.abs(x)+0.5);
+ const ease=t=>curve==="ease-in"?t*t:curve==="ease-out"?1-(1-t)*(1-t):curve==="ease-in-out"?t*t*(3-2*t):t;
+ const out=[];
+ for(let i=0;i<n;i++){
+  const start=Math.floor(i*a.ms/n),end=Math.floor((i+1)*a.ms/n);
+  if(i===0){out.push({...clone(a),ms:end-start});continue;}
+  const t=ease(i/n),poses=Object.create(null);
+  for(const k of keys){
+   const x=pose(a.poses?.[k]),y=pose(b.poses?.[k]);
+   // Keep discrete properties at the start state until the actual destination.
+   poses[k]={...x,dx:round(x.dx+(y.dx-x.dx)*t),dy:round(x.dy+(y.dy-x.dy)*t)};
+  }
+  out.push({ms:end-start,poses});
+ }
+ const q=clone(p);q.clips[name]={...clone(cl),frames:[...clone(cl.frames.slice(0,index)),...out,...clone(cl.frames.slice(index+1))]};
+ compile(q);return q;
+}
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween});
 });
