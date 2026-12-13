@@ -31,3 +31,6 @@ Separate drawing-work slot and portable versioned JSON; compact indexed snapshot
 
 ## E17 local motion proposals
 Optional Motion Studio panel; minimal context export, strict new-clip proposal, exact frame preview and playback, explicit adoption with editor-only receipt, source/content binding, 10-minute expiry and in-session request ID replay rejection. No external AI or automatic storage; SHA-256 requires HTTPS/localhost. See LOCAL_MOTION_PROPOSAL.md.
+
+## E18a independent OSS format check
+Pillow and ImageMagick local synthetic 9-frame decode parity confirmed at E17 baseline; Pillow independent encode also matched. Measured compression gap, no third-party production code or packages. Optional reproduction and pending hands-on editor comparison: OSS_EVALUATION.md. Existing isolated consumer and pinned C08 tests do not constitute actual consumer integration.
