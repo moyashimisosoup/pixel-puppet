@@ -123,6 +123,14 @@ function template(p,layer,kind,name){
   frames=[rest(900),pose(100,{variant:"closed"}),rest(100)];
  }else if(kind==="bob")frames=[rest(250),pose(100,{dy:-1}),rest(250)];
  else if(kind==="sway")frames=[rest(250),pose(150,{dx:-1}),pose(150,{dx:1}),rest(250)];
+ else if(kind==="breath")frames=[rest(600),pose(180,{dy:-1}),pose(300,{dy:-1}),rest(600)];
+ else if(kind==="nod")frames=[rest(300),pose(120,{dy:1}),pose(180,{dy:1}),rest(300)];
+ else if(kind==="twitch")frames=[rest(650),pose(80,{dx:-1}),pose(80,{dx:1}),rest(400)];
+ else if(kind==="turn")frames=[rest(350),pose(180,{flipX:true}),pose(500,{flipX:true}),rest(350)];
+ else if(kind==="walk"){
+  if(!own(l.variants||{},"step"))fail("walk requires step variant");
+  frames=[rest(120),pose(120,{variant:"step"}),rest(120),pose(120,{variant:"step"}),rest(120)];
+ }
  else fail("unknown template");
  const q=clone(p);q.clips[name]={loop:true,returnToBase:true,frames};compile(q);return q;
 }
