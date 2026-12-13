@@ -25,3 +25,6 @@ Read current main `c70a2f34e69f8fc24cee2a72d78031256bd313d3` and open experiment
 - Candidate adapter owns one player per cat mount; destroy before DOM replacement and on non-persisted pagehide. Keep app state/tokens authoritative. Avoid async late mounts after rerender using a generation guard. Original span role/label and footprint remain; canvas decorative. On load/validation failure show existing PNG path.
 - Compare all six clips and existing CSS frame durations, correct/incorrect/rapid Enter and virtual input, view switch, repeated render/no orphan canvas, reduced motion including live changes, game view, 390px, persistence and offline service worker/cache upgrade. Do not change learning logic. Verify physical device before enabling by default; no main/Pages change here.
 - Reuse existing consumer CI (36/36 raster parity) as baseline. The new runtime live motion preference work is PR #8 and must pass independently before pinning. This document does not assert actual consumer integration.
+
+## E14–E17 delta to E8 historical inventory
+Current evaluation allowlist adds src/gif.js and src/proposal.js (28 payload paths plus generated manifest); modified editor files also require review. E8 baseline counts above remain historical. Re-run stage-web at the exact approved release candidate. No publication approval or license granted.

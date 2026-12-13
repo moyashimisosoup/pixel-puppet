@@ -28,3 +28,6 @@ Two pure pose clips can be combined in parallel on distinct layers or sequential
 
 ## E16 Drawing workspace
 Separate drawing-work slot and portable versioned JSON; compact indexed snapshots for current and up to 64 undo/redo states, plus tool, selected color, color input, cursor and grid. Validate all snapshots before restore, reject incomplete strokes; import requires explicit confirmation. Old drawing slot remains static draft only. No autosave or sync. See DRAWING_WORKSPACE.md.
+
+## E17 local motion proposals
+Optional Motion Studio panel; minimal context export, strict new-clip proposal, exact frame preview and playback, explicit adoption with editor-only receipt, source/content binding, 10-minute expiry and in-session request ID replay rejection. No external AI or automatic storage; SHA-256 requires HTTPS/localhost. See LOCAL_MOTION_PROPOSAL.md.
