@@ -37,3 +37,5 @@
 - E22: 隣接姿勢間の整数中間コマ（1–32、4補間曲線、選択コマ時間分割、離散状態は終点切替）、元動作/総時間保持・既存検証。次候補: 生成経緯・動作レシピ。
 
 - E23a: generation metadata for template/rig/combine/tween; refuse known baked re-linking, explicit confirmation for unknown legacy clips. Historical labels, not live dependencies. E23b recipes next.
+
+- E23b: 8 role-based recipe candidates, explicit slot binding, required variants, optional saved hierarchy, isolated preview and adoption. Existing template/composition/rig/compiler reused. E24 UI and additional recipe quality evaluation next.

@@ -73,9 +73,24 @@ function model(p){
  return {c,w,h,n,compose,index};
 }
 // Authoring-only provenance. Historical names are labels, not live dependencies.
+// Recipe slots are semantic roles, never guesses from layer IDs.
+function recipeSpec(kind){
+ const specs={
+  breath:[{slot:"body",roles:["body"]}],
+  sleep:[{slot:"eyes",roles:["eyes"],variant:"closed"}],
+  wake:[{slot:"eyes",roles:["eyes"],variant:"closed"}],
+  turn:[{slot:"head",roles:["head"]}],
+  surprise:[{slot:"head",roles:["head"]},{slot:"tail",roles:["tail"]}],
+  walk:[{slot:"left",roles:["foot","feet"],variant:"step"},{slot:"right",roles:["foot","feet"],variant:"step"}],
+  stretch:[{slot:"body",roles:["body"],variant:"stretch"}],
+  poke:[{slot:"head",roles:["head"],variant:"poke"}]
+ };
+ if(!own(specs,kind))fail("unknown recipe");
+ return specs[kind];
+}
 function poseSpace(cl){return cl.generation?.space??"unknown";}
 function validateGeneration(g){
- if(!obj(g)||!["template","rig","combine","tween"].includes(g.method)||!["local","baked","unknown"].includes(g.space)||!Array.isArray(g.sources)||g.sources.some(s=>!id(s))||!obj(g.params))fail("invalid motion generation");
+ if(!obj(g)||!["template","rig","combine","tween","recipe"].includes(g.method)||!["local","baked","unknown"].includes(g.space)||!Array.isArray(g.sources)||g.sources.some(s=>!id(s))||!obj(g.params))fail("invalid motion generation");
  const keys=(o,ks)=>Object.keys(o).length===ks.length&&ks.every(k=>own(o,k));
  if(Object.keys(g).some(k=>!["method","space","sources","params","edited"].includes(k))||(own(g,"edited")&&typeof g.edited!=="boolean"))fail("invalid generation fields");
  const a=g.params;
@@ -84,6 +99,11 @@ function validateGeneration(g){
  }else if(g.method==="rig"){
   if(g.space!=="baked"||g.sources.length!==1||!keys(a,["links","confirmedUnknown"])||typeof a.confirmedUnknown!=="boolean"||!Array.isArray(a.links)||!a.links.length||a.links.length>32||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid rig generation");
   const historical=[...new Set(a.links.flat())].map(id=>({id}));validateRigLinks(historical,a.links);
+ }else if(g.method==="recipe"){
+  if(g.sources.length||!keys(a,["kind","bindings","links"])||!obj(a.bindings)||!Array.isArray(a.links)||a.links.length>31||g.space!==(a.links.length?"baked":"local"))fail("invalid recipe generation");
+  const slots=recipeSpec(a.kind).map(s=>s.slot);
+  if(!keys(a.bindings,slots)||!Object.values(a.bindings).every(id)||new Set(Object.values(a.bindings)).size!==slots.length||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid recipe bindings");
+  if(a.links.length)validateRigLinks([...new Set(a.links.flat())].map(id=>({id})),a.links);
  }else if(g.method==="combine"){
   if(g.sources.length!==2||!keys(a,["mode"])||!["parallel","sequence"].includes(a.mode))fail("invalid composition generation");
  }else if(g.sources.length!==1||!keys(a,["index","count","curve"])||!int(a.index,0,254)||!int(a.count,1,32)||!["linear","ease-in","ease-out","ease-in-out"].includes(a.curve))fail("invalid tween generation");
@@ -238,5 +258,5 @@ function tween(p,source,index,count,curve,name){
  const q=clone(p);q.clips[name]={...clone(cl),frames:[...clone(cl.frames.slice(0,index)),...out,...clone(cl.frames.slice(index+1))],generation:{method:"tween",space:poseSpace(cl),sources:[source],params:{index,count,curve}}};
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace});
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec});
 });

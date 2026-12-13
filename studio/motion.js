@@ -4,12 +4,13 @@ const example={version:1,width:8,height:8,palette:["#00000000","#34493fff","#b0c
 const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
+let recipeView=null,recipePlayer=null,recipeIndex=0;
 const proposals=PuppetProposal.create();let proposalSerial=0,proposalView=null,proposalIndex=0,proposalPlayer=null;
 function msg(s){$("motion-status").textContent=s;}
 function stop(){player?.destroy();player=null;}
 function resetSelection(){clearShape();mask.clear();anchor=[0,0];cursor=[0,0];layerId="";clipId=Object.keys(p.clips)[0];fi=0;}
 function validate(q){return E.compile(L.compile(q));}
-function install(q,c){stop();invalidateProposal();p=q;compiled=c;}
+function install(q,c){stop();invalidateProposal();invalidateRecipe();p=q;compiled=c;}
 function commit(fn){try{seq++;const before=p,q=fn(copy(p));for(const [name,cl] of Object.entries(q.clips)){const old=before.clips[name];if(old?.generation&&cl.generation&&JSON.stringify(old.frames)!==JSON.stringify(cl.frames))cl.generation.edited=true;}const c=validate(q);undo.push(before);if(undo.length>64)undo.shift();redo=[];install(q,c);msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+e.message);return false;}}
 function undoRedo(from,to){if(!from.length||!allowShapeExit())return;seq++;const q=from.pop();to.push(p);install(q,validate(q));mask.clear();clearShape();render();msg("履歴を復元");}
 function replace(q){if(!allowShapeExit())return false;const c=validate(q);undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);resetSelection();render();msg("素材を読み込みました");return true;}
@@ -73,7 +74,7 @@ function render(){
  for(const k of ["layer-back","layer-front","set-anchor","apply-pose"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
  $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase","add-template"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
- renderRig();renderTween();drawBoard();preview();renderShape();
+ renderRig();renderTween();renderRecipe();drawBoard();preview();renderShape();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
 function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!compiled.original[i]||p.layers.some(l=>l.pixels.some(([x,y])=>x===pt[0]&&y===pt[1])))return;if(add)mask.add(i);else mask.delete(i);}
@@ -342,3 +343,57 @@ $("tween-create").onclick=()=>{
  const name=$("clip-id").value.trim(),source=clipId,index=fi,count=Number($("tween-count").value),curve=$("tween-curve").value;
  if(commit(q=>L.tween(q,source,index,count,curve,name))){clipId=name;fi=index;render();msg("中間コマを追加しました。元の動作と総時間は保持されています。");}
 };
+
+function stopRecipe(){recipePlayer?.destroy();recipePlayer=null;}
+function invalidateRecipe(){stopRecipe();recipeView=null;$("recipe-preview").hidden=true;}
+function recipeBindings(){return Object.fromEntries([...$("recipe-slots").querySelectorAll("select")].map(e=>[e.dataset.slot,e.value]));}
+function renderRecipe(){
+ const kind=$("recipe-kind").value,spec=L.recipeSpec(kind),old=recipeBindings(),host=$("recipe-slots");host.replaceChildren();
+ const missing=[];
+ for(const slot of spec){
+  const label=document.createElement("label"),el=document.createElement("select"),row=document.createElement("div");
+  row.className="controls";label.textContent=slot.slot+"（"+slot.roles.join("/")+(slot.variant?" / "+slot.variant:"")+"）：";
+  el.dataset.slot=slot.slot;el.setAttribute("aria-label","レシピ部位 "+slot.slot);
+  const matching=p.layers.filter(l=>slot.roles.includes(l.role)&&(!slot.variant||Object.hasOwn(l.variants||{},slot.variant)));
+  const value=matching.some(l=>l.id===old[slot.slot])?old[slot.slot]:matching.length===1?matching[0].id:"";
+  setOptions(el,[["","選択してください"],...matching.map(l=>[l.id,l.id])],value);
+  if(!matching.length)missing.push(slot.roles.join("/")+(slot.variant?" + "+slot.variant:""));
+  el.onchange=()=>{invalidateRecipe();recipeStatus();};label.append(el);row.append(label);host.append(row);
+ }
+ host.dataset.missing=missing.join("、");recipeStatus();
+}
+function recipeStatus(){
+ const values=Object.values(recipeBindings()),missing=$("recipe-slots").dataset.missing,linked=$("recipe-linked").checked;
+ const ready=!missing&&values.every(Boolean)&&new Set(values).size===values.length&&(!linked||p.rigLinks?.length);
+ $("recipe-preview-button").disabled=!ready;
+ $("recipe-info").textContent=missing?"不足: "+missing:linked&&!p.rigLinks?.length?"先に親子関係を設定してください。":!ready?"必要な異なる部位を選択してください。":recipeView?"試写中（作品は未変更）":"部位を確認しました。試写できます。";
+}
+function recipeFrame(){
+ stopRecipe();if(!recipeView)return;
+ const frame=recipeView.compiled.clips[recipeView.name].frames[recipeIndex],count=recipeView.compiled.clips[recipeView.name].frames.length;
+ drawPixels($("recipe-canvas"),frame.pixels,Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height)))));
+ $("recipe-count").textContent=(recipeIndex+1)+"/"+count+"コマ / "+frame.ms+"ms";
+ $("recipe-prev").disabled=recipeIndex===0;$("recipe-next").disabled=recipeIndex===count-1;
+}
+$("recipe-kind").onchange=()=>{invalidateRecipe();renderRecipe();};
+$("recipe-linked").onchange=()=>{invalidateRecipe();recipeStatus();};
+$("clip-id").addEventListener("input",()=>{invalidateRecipe();recipeStatus();});
+$("recipe-preview-button").onclick=()=>{
+ invalidateRecipe();if(!allowShapeExit()||!workspaceIdle())return;
+ try{
+  const name=$("clip-id").value.trim(),q=PuppetRig.recipe(p,$("recipe-kind").value,recipeBindings(),name,$("recipe-linked").checked);
+  const portable=L.compile(q);recipeView={source:p,asset:q,portable,compiled:E.compile(portable),name};recipeIndex=0;
+  $("recipe-preview").hidden=false;recipeFrame();recipeStatus();
+ }catch(e){$("recipe-info").textContent="試写拒否: "+e.message;}
+};
+$("recipe-prev").onclick=()=>{if(recipeView&&recipeIndex>0){recipeIndex--;recipeFrame();}};
+$("recipe-next").onclick=()=>{if(recipeView&&recipeIndex+1<recipeView.compiled.clips[recipeView.name].frames.length){recipeIndex++;recipeFrame();}};
+$("recipe-play").onclick=()=>{if(!recipeView||!proposalReady())return;stopRecipe();recipePlayer=Puppet.create(recipeView.portable);recipePlayer.mount($("recipe-canvas"),{scale:Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height))))}).play(recipeView.name);};
+$("recipe-stop").onclick=recipeFrame;
+$("recipe-cancel").onclick=()=>{invalidateRecipe();recipeStatus();};
+$("recipe-accept").onclick=()=>{
+ if(!recipeView||recipeView.source!==p||!proposalReady()){invalidateRecipe();$("recipe-info").textContent="制作状態が変わりました。再試写してください。";return;}
+ const {asset,name}=recipeView;
+ if(commit(()=>asset)){clipId=name;fi=0;render();msg("レシピを追加しました（編集状態のみ・未保存）。");}
+};
+window.addEventListener("pagehide",stopRecipe);
