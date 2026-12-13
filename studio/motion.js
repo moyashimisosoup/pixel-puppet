@@ -4,11 +4,12 @@ const example={version:1,width:8,height:8,palette:["#00000000","#34493fff","#b0c
 const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
+const proposals=PuppetProposal.create();let proposalSerial=0,proposalView=null,proposalIndex=0,proposalPlayer=null;
 function msg(s){$("motion-status").textContent=s;}
 function stop(){player?.destroy();player=null;}
 function resetSelection(){clearShape();mask.clear();anchor=[0,0];cursor=[0,0];layerId="";clipId=Object.keys(p.clips)[0];fi=0;}
 function validate(q){return E.compile(L.compile(q));}
-function install(q,c){stop();p=q;compiled=c;}
+function install(q,c){stop();invalidateProposal();p=q;compiled=c;}
 function commit(fn){try{seq++;const before=p,q=fn(copy(p)),c=validate(q);undo.push(before);if(undo.length>64)undo.shift();redo=[];install(q,c);msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+e.message);return false;}}
 function undoRedo(from,to){if(!from.length||!allowShapeExit())return;seq++;const q=from.pop();to.push(p);install(q,validate(q));mask.clear();clearShape();render();msg("履歴を復元");}
 function replace(q){if(!allowShapeExit())return false;const c=validate(q);undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);resetSelection();render();msg("素材を読み込みました");return true;}
@@ -242,3 +243,52 @@ if(location.hash==="#library"){
 $("save-gif").onclick=()=>{if(!allowShapeExit())return;try{const g=PuppetGIF.encode(L.compile(p),clipId);download(new Blob([g.bytes],{type:"image/gif"}),p.id+"-"+clipId+".gif");msg("GIF出力: "+g.sourceMs+"ms → "+g.encodedMs+"ms（10ms単位・最短20ms）");}catch(e){msg("GIF出力拒否: "+e.message);}};
 
 $("combine-clips").onclick=()=>{if(!allowShapeExit())return;const name=$("clip-id").value.trim(),a=$("combine-a").value,b=$("combine-b").value,mode=$("combine-mode").value;if(commit(q=>L.combine(q,a,b,mode,name))){clipId=name;fi=0;render();}};
+
+function proposalStatus(s){$("proposal-status").textContent=s;}
+function stopProposal(){proposalPlayer?.destroy();proposalPlayer=null;}
+function invalidateProposal(){
+ proposalSerial++;proposals.cancel();stopProposal();proposalView=null;$("proposal-preview").hidden=true;$("proposal-accept").disabled=true;
+}
+function proposalReady(){return !shapeDirty()&&!drag&&!shapeDrag;}
+function proposalFrame(){
+ stopProposal();if(!proposalView)return;
+ const v=proposalView,frame=v.frames[proposalIndex],z=Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height))));
+ drawPixels($("proposal-original"),compiled.original,z);drawPixels($("proposal-frame"),frame.pixels,z);
+ $("proposal-count").textContent=(proposalIndex+1)+"/"+v.frames.length+"コマ・"+frame.ms+"ms・原画との差 "+frame.changed+"画素";
+ $("proposal-prev").disabled=proposalIndex===0;$("proposal-next").disabled=proposalIndex===v.frames.length-1;
+}
+async function proposalContext(example){
+ const asset=p,n=++proposalSerial;try{
+  if(!proposalReady())throw Error("形状や描画操作を確定してください");
+  const v=await PuppetProposal.context(asset);
+  if(n!==proposalSerial||asset!==p||!proposalReady())throw Error("制作状態が変わりました");
+  if(example){invalidateProposal();$("proposal-input").value=JSON.stringify(v.example,null,2);proposalStatus("空のひな形です。requestId・動作名・姿勢を編集してください。");}
+  else{saveJSON(v,"motion-context.json");proposalStatus("制作情報JSONを出力しました。外部送信はしていません。");}
+ }catch(e){if(n===proposalSerial)proposalStatus("出力拒否: "+e.message);}
+}
+$("proposal-context").onclick=()=>proposalContext(false);$("proposal-example").onclick=()=>proposalContext(true);
+$("proposal-input").oninput=()=>{invalidateProposal();proposalStatus("入力が変更されました。再検証してください。");};
+$("proposal-cancel").onclick=()=>{invalidateProposal();proposalStatus("提案を取り消しました。作品は変更していません。");};
+$("proposal-prepare").onclick=async()=>{
+ invalidateProposal();const n=proposalSerial,asset=p,raw=$("proposal-input").value,stamp=seq;
+ try{
+  if(!proposalReady())throw Error("形状や描画操作を確定してください");
+  const v=await proposals.prepare(asset,raw);
+  if(n!==proposalSerial||stamp!==seq||p!==asset||raw!==$("proposal-input").value||!proposalReady())throw Error("制作状態が変わりました");
+  proposalView=v;proposalIndex=0;
+  $("proposal-summary").textContent=v.name+" / "+v.frames.length+"コマ / "+v.totalMs+"ms / "+(v.loop?"ループ":"1回")+" / "+(v.returnToBase?"原画復帰":"原画復帰なし")+" / 元素材 "+v.source.originalHash+" / 出力 "+v.outputHash;
+  $("proposal-preview").hidden=false;$("proposal-accept").disabled=false;proposalFrame();proposalStatus("検証済み。まだ作品には追加していません。");
+ }catch(e){if(n===proposalSerial){invalidateProposal();proposalStatus("提案拒否: "+e.message);}}
+};
+$("proposal-prev").onclick=()=>{if(proposalView&&proposalIndex>0){proposalIndex--;proposalFrame();}};
+$("proposal-next").onclick=()=>{if(proposalView&&proposalIndex+1<proposalView.frames.length){proposalIndex++;proposalFrame();}};
+$("proposal-play").onclick=()=>{try{if(!proposalReady())throw Error("形状や描画操作を確定してください");stopProposal();const q=proposals.preview(p,$("proposal-input").value);proposalPlayer=Puppet.create(q);proposalPlayer.mount($("proposal-frame"),{scale:Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height))))}).play(proposalView.name);}catch(e){invalidateProposal();proposalStatus("試写拒否: "+e.message);}};
+$("proposal-stop").onclick=proposalFrame;
+$("proposal-accept").onclick=()=>{
+ if(!proposalReady()){proposalStatus("形状や描画操作を確定してください。");return;}
+ try{
+  const receipt=proposals.accept(p,$("proposal-input").value,q=>commit(()=>q));
+  clipId=receipt.clip;fi=0;render();invalidateProposal();proposalStatus("採用しました（編集状態のみ・未保存）: "+receipt.requestId+" / "+receipt.outputHash);
+ }catch(e){invalidateProposal();proposalStatus("採用拒否: "+e.message);}
+};
+window.addEventListener("pagehide",stopProposal);
