@@ -22,3 +22,6 @@ Node CLI verifies the complete pack before creating any output directory: strict
 
 ## E14 GIF export
 Selected committed clip only, original native size, full frames, indexed transparency and loop flag; cumulative timing rounded to 10ms, minimum 20ms. No Runtime dependency, external code, network or rights grant. Verify actual downloaded GIF with independent decoder and Chromium; physical Safari/iOS still pending. See GIF_EXPORT.md.
+
+## E15 motion composition
+Two pure pose clips can be combined in parallel on distinct layers or sequentially. Same start, union of timing boundaries, short track holds last pose. No raster patch, custom order, same-layer parallel conflicts or sub-16ms intervals. New clip only, existing compiler and undo/redo; no Runtime change. See MOTION_COMPOSITION.md.

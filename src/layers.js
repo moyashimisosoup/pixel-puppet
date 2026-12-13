@@ -134,5 +134,37 @@ function template(p,layer,kind,name){
  else fail("unknown template");
  const q=clone(p);q.clips[name]={loop:true,returnToBase:true,frames};compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template});
+// Compose existing pure-pose clips without inventing pixels or implicit interpolation.
+function combine(p,first,second,mode,name){
+ compile(p);
+ if(!id(name)||own(p.clips,name)||!own(p.clips,first)||!own(p.clips,second)||!["parallel","sequence"].includes(mode))fail("invalid composition selection");
+ const a=p.clips[first],b=p.clips[second];
+ const track=cl=>{
+  const used=new Set();let total=0;
+  const frames=cl.frames.map(f=>{
+   if(f.patch?.length||f.order!==undefined)fail("composition requires pure poses (no raster patch or custom order)");
+   for(const k of Object.keys(f.poses||{}))used.add(k);
+   total+=f.ms;return {end:total,ms:f.ms,poses:clone(f.poses||{})};
+  });
+  return {used,total,frames};
+ };
+ const x=track(a),y=track(b);
+ let frames;
+ if(mode==="sequence")frames=[...x.frames,...y.frames].map(({ms,poses})=>({ms,poses}));
+ else{
+  if([...x.used].some(k=>y.used.has(k)))fail("parallel tracks use the same layer");
+  const ends=[...new Set([...x.frames,...y.frames].map(f=>f.end))].sort((a,b)=>a-b);
+  let start=0;
+  const at=(t,ms)=>t.frames.find(f=>ms<f.end)||t.frames.at(-1);
+  frames=ends.map(end=>{
+   const ms=end-start;
+   if(ms<16)fail("composition timing boundary below 16 ms");
+   const poses={...at(x,start).poses,...at(y,start).poses};start=end;return {ms,poses};
+  });
+ }
+ const q=clone(p);
+ q.clips[name]={loop:a.loop&&b.loop,returnToBase:mode==="parallel"?a.returnToBase&&b.returnToBase:b.returnToBase,frames};
+ compile(q);return q;
+}
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine});
 });

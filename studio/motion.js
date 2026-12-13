@@ -64,6 +64,8 @@ function render(){
  const l=p.layers.find(l=>l.id===layerId);$("layer-info").textContent=l?l.pixels.length+"画素 / 接合点 "+l.anchor.join(","):"部位を選択してください";
  setOptions($("under-color"),p.palette.map((c,i)=>[String(i),i?i+": "+c:"透明"]),"0");
  setOptions($("clip"),Object.keys(p.clips).map(k=>[k,k]),clipId);
+ const clipChoices=Object.keys(p.clips).map(k=>[k,k]);
+ for(const id of ["combine-a","combine-b"]){const el=$(id),old=el.value;setOptions(el,clipChoices,Object.hasOwn(p.clips,old)?old:clipId);}
  $("loop").checked=p.clips[clipId].loop;$("return").checked=p.clips[clipId].returnToBase;
  renderTimeline();
  const f=current(),t=f.poses?.[layerId]||{};$("ms").value=f.ms;$("dx").value=t.dx??0;$("dy").value=t.dy??0;$("visible").checked=t.visible??true;$("fx").checked=t.flipX??false;$("fy").checked=t.flipY??false;setOptions($("variant"),[["base","基本形"],...Object.keys(l?.variants||{}).map(k=>[k,k])],t.variant??"base");
@@ -238,3 +240,5 @@ if(location.hash==="#library"){
 }
 
 $("save-gif").onclick=()=>{if(!allowShapeExit())return;try{const g=PuppetGIF.encode(L.compile(p),clipId);download(new Blob([g.bytes],{type:"image/gif"}),p.id+"-"+clipId+".gif");msg("GIF出力: "+g.sourceMs+"ms → "+g.encodedMs+"ms（10ms単位・最短20ms）");}catch(e){msg("GIF出力拒否: "+e.message);}};
+
+$("combine-clips").onclick=()=>{if(!allowShapeExit())return;const name=$("clip-id").value.trim(),a=$("combine-a").value,b=$("combine-b").value,mode=$("combine-mode").value;if(commit(q=>L.combine(q,a,b,mode,name))){clipId=name;fi=0;render();}};
