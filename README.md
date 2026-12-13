@@ -47,3 +47,9 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - [コア](src/core.js)・[C08例](examples/c08.json)
 
 公開リポジトリであることとOSSライセンスの付与は別。正式ライセンスは未決定。既存コード・素材の権利と第三者ライセンスを確認してから決定する。
+
+## E9–E13 制作管理と組込み（評価）
+- Motion Studioの実画素タイムライン、形状下書き保護、制作セッション保存/復元とJSON持ち運び。
+- 自分の素材ライブラリ（分類・タグ・検索・複製・バックアップ・組込用パック）。
+- `node tools/runtime-pack.cjs verify PACK` / `node tools/runtime-pack.cjs extract PACK NEW_DIRECTORY`：組込用パックの検証・新規フォルダへの展開。権利は未確認。詳細は [パック導入ガイド](docs/RUNTIME_PACK.md)。
+- 部位単位の呼吸風・うなずき・揺れ・反転・足踏みのひな形（原画固定）。

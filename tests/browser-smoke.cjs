@@ -349,6 +349,18 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#backup-file").setInputFiles({name:"corrupt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(corrupt))});await puppet.getByText(/処理拒否: original hash mismatch/).waitFor();
   assert.deepEqual(await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"library")),updated);
   assert.deepEqual(puppetErrors,[]);
+  assert.equal((await require("../tools/runtime-pack.cjs").verify(pack)).length,2);
+  await puppet.goto(url+"studio/motion.html");
+  const tm=puppet.locator("#mask-board"),tbox=await tm.boundingBox();
+  await tm.click({position:{x:tbox.width*1.5/8,y:tbox.height*1.5/8}});await puppet.locator("#add-part").click();
+  await puppet.locator("#clip-id").fill("breath");await puppet.locator("#template").selectOption("breath");await puppet.locator("#add-template").click();
+  assert.equal(await puppet.locator("#clip").inputValue(),"breath");assert.equal(await puppet.locator("#frames canvas").count(),4);
+  await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,0),[52,73,63,255]);
+  await puppet.locator("#frames button").last().click();assert.deepEqual(await posePixel(1,1),[52,73,63,255]);
+  await puppet.locator("#clip-id").fill("walk");await puppet.locator("#template").selectOption("walk");await puppet.locator("#add-template").click();
+  await puppet.getByText(/walk requires step variant/).waitFor();assert.equal(await puppet.locator("#clip").inputValue(),"breath");
+  assert.deepEqual(puppetErrors,[]);
+  console.log("E13 runtime pack verifier and new template UI PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");
