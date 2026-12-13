@@ -203,7 +203,7 @@ function tween(p,source,index,count,curve,name){
  const pose=t=>({dx:t?.dx??0,dy:t?.dy??0,visible:t?.visible??true,flipX:t?.flipX??false,flipY:t?.flipY??false,variant:t?.variant??"base"});
  const keys=[...new Set([...Object.keys(a.poses||{}),...Object.keys(b.poses||{})])];
  // Nearest integer, half away from zero, independent of traversal direction.
- const round=x=>Math.sign(x)*Math.floor(Math.abs(x)+0.5);
+ const round=x=>(Math.sign(x)*Math.floor(Math.abs(x)+0.5))||0;
  const ease=t=>curve==="ease-in"?t*t:curve==="ease-out"?1-(1-t)*(1-t):curve==="ease-in-out"?t*t*(3-2*t):t;
  const out=[];
  for(let i=0;i<n;i++){
