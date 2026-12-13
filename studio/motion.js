@@ -10,7 +10,7 @@ function stop(){player?.destroy();player=null;}
 function resetSelection(){clearShape();mask.clear();anchor=[0,0];cursor=[0,0];layerId="";clipId=Object.keys(p.clips)[0];fi=0;}
 function validate(q){return E.compile(L.compile(q));}
 function install(q,c){stop();invalidateProposal();p=q;compiled=c;}
-function commit(fn){try{seq++;const before=p,q=fn(copy(p)),c=validate(q);undo.push(before);if(undo.length>64)undo.shift();redo=[];install(q,c);msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+e.message);return false;}}
+function commit(fn){try{seq++;const before=p,q=fn(copy(p));for(const [name,cl] of Object.entries(q.clips)){const old=before.clips[name];if(old?.generation&&cl.generation&&JSON.stringify(old.frames)!==JSON.stringify(cl.frames))cl.generation.edited=true;}const c=validate(q);undo.push(before);if(undo.length>64)undo.shift();redo=[];install(q,c);msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+e.message);return false;}}
 function undoRedo(from,to){if(!from.length||!allowShapeExit())return;seq++;const q=from.pop();to.push(p);install(q,validate(q));mask.clear();clearShape();render();msg("履歴を復元");}
 function replace(q){if(!allowShapeExit())return false;const c=validate(q);undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);resetSelection();render();msg("素材を読み込みました");return true;}
 function setOptions(el,items,value){el.replaceChildren();for(const [v,t] of items){const o=document.createElement("option");o.value=v;o.textContent=t;el.append(o);}el.value=value;}
@@ -312,14 +312,18 @@ function renderRig(){
 }
 function rigStatus(){
  const count=(p.rigLinks||[]).length;
- $("rig-info").textContent=p.layers.length<2?"部位を2つ以上作ってください。":count+"件の連動 / 元動作 "+clipId+" / 素材の編集用JSONに保存されます";
- $("rig-bake").disabled=!count||p.layers.length<2;
+ const cl=p.clips[clipId],space=L.poseSpace(cl),g=cl.generation;
+ const detail=space==="baked"?"連動済み（再連動不可）":space==="local"?"連動前の姿勢":"生成経緯不明（連動前か確認が必要）";
+ $("rig-info").textContent=(p.layers.length<2?"部位を2つ以上作ってください。":count+"件の連動 / "+clipId)+" / "+detail+(g?" / "+g.method+(g.sources.length?" / 元動作: "+g.sources.join(", "):"")+(g.edited?" / 生成後編集あり":""):"");
+ $("rig-bake").disabled=!count||p.layers.length<2||space==="baked";
  $("rig-clear").disabled=!count;
 }
 $("rig-bake").onclick=()=>{
  if(!allowShapeExit()||!workspaceIdle())return;
  const name=$("clip-id").value.trim(),source=clipId;
- if(commit(q=>PuppetRig.bake(q,source,name))){clipId=name;fi=0;render();msg("連動動作を追加しました。元の動作は保持されています。");}
+ const unknown=L.poseSpace(p.clips[source])==="unknown";
+ if(unknown&&!window.confirm("この動作の生成経緯は不明です。親子連動をまだ適用していない姿勢であることを確認しましたか？"))return;
+ if(commit(q=>PuppetRig.bake(q,source,name,undefined,unknown))){clipId=name;fi=0;render();msg("連動動作を追加しました。元の動作は保持されています。");}
 };
 
 $("rig-clear").onclick=()=>{if(!allowShapeExit()||!workspaceIdle())return;if(commit(q=>L.setRigLinks(q,[])))msg("親子設定を解除しました。生成済みの動作は変わりません。");};

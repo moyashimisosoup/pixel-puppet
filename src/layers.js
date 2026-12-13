@@ -72,6 +72,22 @@ function model(p){
  if(!same(compose(),c.original))fail("rest composition differs from original");
  return {c,w,h,n,compose,index};
 }
+// Authoring-only provenance. Historical names are labels, not live dependencies.
+function poseSpace(cl){return cl.generation?.space??"unknown";}
+function validateGeneration(g){
+ if(!obj(g)||!["template","rig","combine","tween"].includes(g.method)||!["local","baked","unknown"].includes(g.space)||!Array.isArray(g.sources)||g.sources.some(s=>!id(s))||!obj(g.params))fail("invalid motion generation");
+ const keys=(o,ks)=>Object.keys(o).length===ks.length&&ks.every(k=>own(o,k));
+ if(Object.keys(g).some(k=>!["method","space","sources","params","edited"].includes(k))||(own(g,"edited")&&typeof g.edited!=="boolean"))fail("invalid generation fields");
+ const a=g.params;
+ if(g.method==="template"){
+  if(g.space!=="local"||g.sources.length||!keys(a,["layer","kind"])||!id(a.layer)||!["blink","bob","sway","breath","nod","twitch","turn","walk"].includes(a.kind))fail("invalid template generation");
+ }else if(g.method==="rig"){
+  if(g.space!=="baked"||g.sources.length!==1||!keys(a,["links","confirmedUnknown"])||typeof a.confirmedUnknown!=="boolean"||!Array.isArray(a.links)||!a.links.length||a.links.length>32||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid rig generation");
+  const historical=[...new Set(a.links.flat())].map(id=>({id}));validateRigLinks(historical,a.links);
+ }else if(g.method==="combine"){
+  if(g.sources.length!==2||!keys(a,["mode"])||!["parallel","sequence"].includes(a.mode))fail("invalid composition generation");
+ }else if(g.sources.length!==1||!keys(a,["index","count","curve"])||!int(a.index,0,254)||!int(a.count,1,32)||!["linear","ease-in","ease-out","ease-in-out"].includes(a.curve))fail("invalid tween generation");
+}
 function compile(p){
  const m=model(p),{c,w,n,compose,index}=m;
  if(!obj(p.clips))fail("invalid clips");
@@ -80,6 +96,7 @@ function compile(p){
  for(const name of names){
   const cl=p.clips[name];
   if(!obj(cl)||typeof cl.loop!=="boolean"||typeof cl.returnToBase!=="boolean"||!Array.isArray(cl.frames)||!cl.frames.length||cl.frames.length>256)fail("invalid clip");
+  if(own(cl,"generation"))validateGeneration(cl.generation);
   total+=cl.frames.length;if(total>512||total*n>8388608)fail("project too large");
   const frames=cl.frames.map(f=>{
    if(!obj(f)||!int(f.ms,16,10000))fail("invalid frame duration");
@@ -154,7 +171,7 @@ function template(p,layer,kind,name){
   frames=[rest(120),pose(120,{variant:"step"}),rest(120),pose(120,{variant:"step"}),rest(120)];
  }
  else fail("unknown template");
- const q=clone(p);q.clips[name]={loop:true,returnToBase:true,frames};compile(q);return q;
+ const q=clone(p);q.clips[name]={loop:true,returnToBase:true,frames,generation:{method:"template",space:"local",sources:[],params:{layer,kind}}};compile(q);return q;
 }
 // Compose existing pure-pose clips without inventing pixels or implicit interpolation.
 function combine(p,first,second,mode,name){
@@ -185,7 +202,8 @@ function combine(p,first,second,mode,name){
   });
  }
  const q=clone(p);
- q.clips[name]={loop:a.loop&&b.loop,returnToBase:mode==="parallel"?a.returnToBase&&b.returnToBase:b.returnToBase,frames};
+ const spaces=[poseSpace(a),poseSpace(b)];
+ q.clips[name]={loop:a.loop&&b.loop,returnToBase:mode==="parallel"?a.returnToBase&&b.returnToBase:b.returnToBase,frames,generation:{method:"combine",space:spaces.includes("baked")?"baked":spaces.includes("unknown")?"unknown":"local",sources:[first,second],params:{mode}}};
  compile(q);return q;
 }
 // E22: subdivide the selected adjacent frame's dwell into integer samples.
@@ -217,8 +235,8 @@ function tween(p,source,index,count,curve,name){
   }
   out.push({ms:end-start,poses});
  }
- const q=clone(p);q.clips[name]={...clone(cl),frames:[...clone(cl.frames.slice(0,index)),...out,...clone(cl.frames.slice(index+1))]};
+ const q=clone(p);q.clips[name]={...clone(cl),frames:[...clone(cl.frames.slice(0,index)),...out,...clone(cl.frames.slice(index+1))],generation:{method:"tween",space:poseSpace(cl),sources:[source],params:{index,count,curve}}};
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween});
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace});
 });
