@@ -5,7 +5,7 @@ const fail=m=>{throw Error(m);},own=(o,k)=>Object.hasOwn(o,k);
 const id=s=>typeof s==="string"&&/^[a-z][a-z0-9_-]{0,39}$/.test(s)&&!["constructor","prototype","__proto__"].includes(s);
 const clone=x=>JSON.parse(JSON.stringify(x));
 function hierarchy(layers,links){
- if(!Array.isArray(layers)||layers.length>32||!Array.isArray(links)||!links.length||links.length>=layers.length)fail("select at least one parent/child link");
+ if(!Array.isArray(layers)||layers.length>32||!Array.isArray(links)||!links.length||links.length>layers.length)fail("select at least one parent/child link");
  const known=new Set(layers.map(l=>l.id)),parent=new Map();
  for(const edge of links){
   if(!Array.isArray(edge)||edge.length!==2)fail("invalid link");
