@@ -2,7 +2,7 @@
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.PuppetCheckpoint=factory();})(globalThis,function(){
 "use strict";
 const LIMIT=4*1024*1024;
-const key=slot=>{if(!["drawing","motion","motion-work"].includes(slot))throw Error("unknown checkpoint slot");return "pixel-puppet:checkpoint:v1:"+slot;};
+const key=slot=>{if(!["drawing","motion","motion-work","library"].includes(slot))throw Error("unknown checkpoint slot");return "pixel-puppet:checkpoint:v1:"+slot;};
 function store(storage,slot,asset){
  const k=key(slot),data=JSON.stringify({format:1,slot,asset});
  if(new TextEncoder().encode(data).length>LIMIT)throw Error("checkpoint exceeds 4 MiB");
