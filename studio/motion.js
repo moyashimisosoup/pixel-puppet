@@ -162,6 +162,58 @@ function saveJSON(q,name){const s=JSON.stringify(q);if(s.length>4*1024*1024)thro
 $("checkpoint-save").onclick=async()=>{if(!allowShapeExit())return;try{const source=p,q=await L.seal(source);if(p!==source||!allowShapeExit())throw Error("保存中に素材が変更されました。再度保存してください。");PuppetCheckpoint.store(localStorage,"motion",q);msg("動作素材を端末に保存しました");}catch(e){msg("端末保存失敗: "+e.message);}};
 $("checkpoint-load").onclick=async()=>{if(!allowShapeExit())return;const n=++seq;try{const q=PuppetCheckpoint.read(localStorage,"motion");if(!q)throw Error("保存された動作素材がありません");const v=await L.seal(q);if(n!==seq)return;if(replace(v))msg("端末の動作素材を復元しました");}catch(e){if(n===seq)msg("復元失敗: "+e.message);}};
 $("checkpoint-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"motion");msg("端末の動作素材保存を消去しました");}catch(e){msg("消去失敗: "+e.message);}};
+function workspaceSnapshot(){
+ return {version:1,asset:p,undo:undo.slice(),redo:redo.slice(),selection:{layerId,clipId,fi,anchor:anchor.slice(),cursor:cursor.slice(),mask:[...mask],mode,shapeCursor:shapeCursor.slice(),shapeErase,onion:$("onion").checked},shape:{active:shapeActive,dirty:shapeDirty(),name:$("variant-id").value,raw:$("variant-data").value}};
+}
+const workspaceKey=()=>JSON.stringify(workspaceSnapshot());
+function workspaceSize(q){if(new TextEncoder().encode(JSON.stringify(q)).length>4*1024*1024-128)throw Error("制作セッションの容量上限（4 MiB）。確定済み素材をJSON保存してください。");}
+async function checkedWorkspace(q,requireHash){
+ const fail=()=>{throw Error("制作セッション形式が不正です");},obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+ if(!obj(q)||q.version!==1||!Array.isArray(q.undo)||!Array.isArray(q.redo)||q.undo.length+q.redo.length>64||!obj(q.selection)||!obj(q.shape))fail();
+ workspaceSize(q);
+ const seal=async a=>{if(!obj(a)||(requireHash&&!/^sha256:[0-9a-f]{64}$/.test(a.originalHash)))fail();return L.seal(a);};
+ const asset=await seal(q.asset),u=[],r=[];
+ for(const a of q.undo)u.push(await seal(a));
+ for(const a of q.redo)r.push(await seal(a));
+ const s=q.selection,d=q.shape,c=validate(asset),l=asset.layers.find(x=>x.id===s.layerId);
+ const point=a=>Array.isArray(a)&&a.length===2&&Number.isInteger(a[0])&&Number.isInteger(a[1])&&a[0]>=0&&a[0]<asset.width&&a[1]>=0&&a[1]<asset.height;
+ if((!l&&!(s.layerId===""&&asset.layers.length===0))||typeof s.clipId!=="string"||!Object.hasOwn(asset.clips,s.clipId)||!Number.isInteger(s.fi)||s.fi<0||s.fi>=asset.clips[s.clipId].frames.length||!point(s.anchor)||!point(s.cursor)||!point(s.shapeCursor)||!["mask","anchor"].includes(s.mode)||typeof s.shapeErase!=="boolean"||typeof s.onion!=="boolean")fail();
+ if(!Array.isArray(s.mask)||s.mask.length>asset.width*asset.height||new Set(s.mask).size!==s.mask.length||s.mask.some(i=>!Number.isInteger(i)||i<0||i>=c.original.length||!c.original[i]))fail();
+ if(typeof d.active!=="boolean"||typeof d.dirty!=="boolean"||typeof d.name!=="string"||d.name.length>40||typeof d.raw!=="string"||d.raw.length>512*1024||(!d.active&&d.dirty)||(d.active&&!l))fail();
+ if(d.active&&!d.dirty){
+  const saved=l.variants?.[d.name.trim()];
+  if(!Object.hasOwn(l.variants||{},d.name.trim())||JSON.stringify(PuppetShape.parse(d.raw,asset.width,asset.height,asset.palette.length))!==JSON.stringify(saved))fail();
+ }
+ // Dirty raw JSON is intentionally allowed to be incomplete; never compile it until Save Shape.
+ return {data:{version:1,asset,undo:u,redo:r,selection:s,shape:d},compiled:c};
+}
+function workspaceIdle(){if(drag||shapeDrag){msg("描画操作を終えてから制作セッションを操作してください。");return false;}return true;}
+$("workspace-save").onclick=async()=>{
+ if(!workspaceIdle())return;
+ const n=++seq,snapshot=workspaceSnapshot(),key=JSON.stringify(snapshot);
+ try{
+  const v=await checkedWorkspace(snapshot,false);
+  if(n!==seq||key!==workspaceKey()||!workspaceIdle())throw Error("保存中に制作状態が変更されました。再度保存してください。");
+  PuppetCheckpoint.store(localStorage,"motion-work",v.data);
+  msg("制作セッションを保存しました（戻す "+undo.length+" / やり直す "+redo.length+"）");
+ }catch(e){if(n===seq)msg("制作セッション保存失敗: "+e.message);}
+};
+$("workspace-load").onclick=async()=>{
+ if(!workspaceIdle()||!allowShapeExit())return;
+ const n=++seq,key=workspaceKey();
+ try{
+  const q=PuppetCheckpoint.read(localStorage,"motion-work");if(!q)throw Error("保存された制作セッションがありません");
+  const {data:v,compiled:c}=await checkedWorkspace(q,true);
+  if(n!==seq||key!==workspaceKey()||!workspaceIdle())throw Error("復元中に制作状態が変更されました。再度復元してください。");
+  // All snapshots and selection are checked before touching the current editor.
+  install(v.asset,c);undo=v.undo;redo=v.redo;
+  const s=v.selection,d=v.shape;layerId=s.layerId;clipId=s.clipId;fi=s.fi;anchor=s.anchor;cursor=s.cursor;mask=new Set(s.mask);setMode(s.mode);shapeCursor=s.shapeCursor;shapeErase=s.shapeErase;
+  $("shape-erase").setAttribute("aria-pressed",String(shapeErase));$("onion").checked=s.onion;
+  $("variant-id").value=d.name;$("variant-data").value=d.raw;shapeActive=d.active;shapeBaseline=d.active&&!d.dirty?shapeKey():null;
+  render();msg("制作セッションを復元しました（戻す "+undo.length+" / やり直す "+redo.length+"）");
+ }catch(e){if(n===seq)msg("制作セッション復元失敗: "+e.message);}
+};
+$("workspace-clear").onclick=()=>{try{seq++;PuppetCheckpoint.clear(localStorage,"motion-work");msg("制作セッション保存を消去しました");}catch(e){msg("消去失敗: "+e.message);}};
 $("save-v2").onclick=async()=>{if(!allowShapeExit())return;try{const source=p,q=await L.seal(source);if(p!==source||!allowShapeExit())throw Error("出力中に素材が変更されました。再度保存してください。");saveJSON(q,q.id+".v2.puppet.json");msg("編集用素材を保存しました");}catch(e){msg(e.message);}};
 $("save-v1").onclick=()=>{if(!allowShapeExit())return;try{saveJSON(L.compile(p),p.id+".v1.puppet.json");msg("組込用素材を保存しました");}catch(e){msg(e.message);}};
 $("save-atlas").onclick=()=>{if(!allowShapeExit())return;try{const a=E.atlas(compiled),c=document.createElement("canvas");c.width=a.width;c.height=a.height;const x=c.getContext("2d"),img=x.createImageData(a.width,a.height);a.pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});x.putImageData(img,0,0);c.toBlob(b=>{if(!b){msg("PNG出力失敗");return;}download(b,"sprites.png");saveJSON(a.metadata,"sprites.json");},"image/png");}catch(e){msg(e.message);}};
