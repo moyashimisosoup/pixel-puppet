@@ -19,3 +19,6 @@ Motion workspace exports a compact JSON envelope format `pixel-puppet-motion-wor
 
 ## E13 consumer pack verification
 Node CLI verifies the complete pack before creating any output directory: strict envelope/manifest, unique UUID keys, geometry and clips, exact compact project JSON digest/length and original RGBA hash via the existing compiler. Extraction writes only UUID filenames and a manifest into a new directory, never installs or overwrites consumer files. Rights stay unverified. See RUNTIME_PACK.md. Motion template additions are single-layer starting poses, not automatic rigging or full-body animation; invalid geometry and missing step variant are rejected by the existing compiler.
+
+## E14 GIF export
+Selected committed clip only, original native size, full frames, indexed transparency and loop flag; cumulative timing rounded to 10ms, minimum 20ms. No Runtime dependency, external code, network or rights grant. Verify actual downloaded GIF with independent decoder and Chromium; physical Safari/iOS still pending. See GIF_EXPORT.md.

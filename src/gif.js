@@ -1,0 +1,35 @@
+/* Pixel Puppet evaluation GIF export; authoring only, no Runtime dependency. */
+(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("./core.js"));else root.PuppetGIF=factory(root.PixelPuppet);})(globalThis,function(E){
+"use strict";
+// Native-size GIF89a. Fixed 16-entry palette; bounded literal LZW with frequent clears.
+// No quantization, dithering, resampling or external dependencies.
+function encode(project,clipName){
+ const c=E.compile(project);
+ if(!Object.hasOwn(c.clips,clipName))throw Error("unknown GIF clip");
+ const clip=c.clips[clipName],w=c.width,h=c.height,bytes=[];
+ const put=(...v)=>bytes.push(...v),word=v=>put(v&255,v>>8&255),ascii=s=>{for(const ch of s)put(ch.charCodeAt(0));};
+ ascii("GIF89a");word(w);word(h);put(0xf3,0,0);
+ for(let i=0;i<16;i++){const color=c.palette[i]||"#00000000";put(...[1,3,5].map(j=>parseInt(color.slice(j,j+2),16)));}
+ // NETSCAPE repeat count 0 = indefinite; no extension for non-looping clips.
+ if(clip.loop){put(0x21,0xff,11);ascii("NETSCAPE2.0");put(3,1,0,0,0);}
+ let sourceMs=0,encodedMs=0;
+ const delays=[];
+ for(const f of clip.frames){
+  sourceMs+=f.ms;
+  // Round the cumulative target; 2cs minimum avoids common decoder 1cs clamping.
+  const cs=Math.max(2,Math.round((sourceMs-encodedMs)/10));encodedMs+=cs*10;delays.push(cs*10);
+  // Full-canvas frames, disposal=restore background, transparent palette index 0.
+  put(0x21,0xf9,4,0x09);word(cs);put(0,0);
+  put(0x2c);word(0);word(0);word(w);word(h);put(0,4);
+  let bits=0,n=0,block=[];
+  function emit(v){bits|=v<<n;n+=5;while(n>=8){block.push(bits&255);bits>>>=8;n-=8;if(block.length===255){put(255,...block);block=[];}}}
+  // Clear before the LZW dictionary grows enough to require a sixth bit.
+  for(let i=0;i<f.pixels.length;i++){if(i%8===0)emit(16);emit(f.pixels[i]);}
+  emit(17);if(n)block.push(bits&255);
+  if(block.length)put(block.length,...block);put(0);
+ }
+ put(0x3b);
+ return {bytes:Uint8Array.from(bytes),width:w,height:h,loop:clip.loop,sourceMs,encodedMs,delays};
+}
+return Object.freeze({encode});
+});

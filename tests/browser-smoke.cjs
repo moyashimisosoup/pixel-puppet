@@ -193,6 +193,16 @@ const server=http.createServer((req,res)=>{
   const expectedAtlas=core.atlas(result);assert.deepEqual(JSON.parse(fs.readFileSync(await atlasJson.path(),"utf8")),expectedAtlas.metadata);
   const actualAtlas=await require("../src/png.js").decode(fs.readFileSync(await atlasPng.path()));assert.equal(actualAtlas.width,expectedAtlas.width);assert.equal(actualAtlas.height,expectedAtlas.height);
   assert.deepEqual([...actualAtlas.rgba],Array.from(expectedAtlas.pixels).flatMap(v=>[0,1,2,3].map(i=>parseInt(result.palette[v].slice(1+2*i,3+2*i),16))));
+  const gifDl=puppet.waitForEvent("download");await puppet.locator("#save-gif").click();const gifBytes=fs.readFileSync(await (await gifDl).path());
+  const decodedGif=await puppet.evaluate(async bytes=>{
+   const d=new ImageDecoder({data:new Uint8Array(bytes),type:"image/gif"});try{await d.tracks.ready;const frames=[];const t=d.tracks.selectedTrack;
+   for(let i=0;i<t.frameCount;i++){const {image}=await d.decode({frameIndex:i});try{const c=document.createElement("canvas");c.width=image.displayWidth;c.height=image.displayHeight;const x=c.getContext("2d");x.drawImage(image,0,0);frames.push({ms:image.duration/1000,rgba:[...x.getImageData(0,0,c.width,c.height).data]});}finally{image.close();}}
+   return {frames,repeat:t.repetitionCount===Infinity?"infinite":t.repetitionCount};}finally{d.close();}
+  },[...gifBytes]);
+  const expectedGif=require("../src/gif.js").encode(v1,"wave");
+  assert.equal(decodedGif.frames.length,result.clips.wave.frames.length);
+  for(let i=0;i<decodedGif.frames.length;i++){assert.equal(decodedGif.frames[i].ms,expectedGif.delays[i]);assert.deepEqual(decodedGif.frames[i].rgba,Array.from(result.clips.wave.frames[i].pixels).flatMap(v=>[0,1,2,3].map(j=>parseInt(result.palette[v].slice(1+2*j,3+2*j),16))));}
+  console.log("E14 actual GIF download and Chromium decoder pixel/timing PASS");
   await puppet.locator("#c08").click();await puppet.getByText("素材を読み込みました").waitFor();
   const oldDl=puppet.waitForEvent("download");await puppet.locator("#save-v1").click();const oldData=JSON.parse(fs.readFileSync(await (await oldDl).path(),"utf8"));
   assert.deepEqual(core.compile(oldData),core.compile(require("../examples/c08.json")));
