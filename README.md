@@ -56,3 +56,6 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 
 ## E14 GIF出力（評価）
 - Motion Studioで選択した確定済み動作を原寸GIFとして保存。透明色・ループを保持、時間はGIFの10ms単位に変換（最短20ms）。[仕様](docs/GIF_EXPORT.md)。Runtimeは変更しない。
+
+## E15 動作合成（評価）
+- 別部位の確定済み姿勢動作を同時合成、または順次合成。原画・元動作を保持し、既存の整数画素コンパイルで検証。[合成仕様](docs/MOTION_COMPOSITION.md)。
