@@ -236,3 +236,5 @@ if(location.hash==="#library"){
   sessionStorage.removeItem("pixel-puppet:library-edit");history.replaceState(null,"",location.pathname+location.search);msg("ライブラリの素材を編集用に複製しました。元の登録素材は変更しません。");
  }catch(e){if(n===seq)msg("転送失敗: "+e.message);}})();
 }
+
+$("save-gif").onclick=()=>{if(!allowShapeExit())return;try{const g=PuppetGIF.encode(L.compile(p),clipId);download(new Blob([g.bytes],{type:"image/gif"}),p.id+"-"+clipId+".gif");msg("GIF出力: "+g.sourceMs+"ms → "+g.encodedMs+"ms（10ms単位・最短20ms）");}catch(e){msg("GIF出力拒否: "+e.message);}};

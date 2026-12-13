@@ -53,3 +53,6 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - 自分の素材ライブラリ（分類・タグ・検索・複製・バックアップ・組込用パック）。
 - `node tools/runtime-pack.cjs verify PACK` / `node tools/runtime-pack.cjs extract PACK NEW_DIRECTORY`：組込用パックの検証・新規フォルダへの展開。権利は未確認。詳細は [パック導入ガイド](docs/RUNTIME_PACK.md)。
 - 部位単位の呼吸風・うなずき・揺れ・反転・足踏みのひな形（原画固定）。
+
+## E14 GIF出力（評価）
+- Motion Studioで選択した確定済み動作を原寸GIFとして保存。透明色・ループを保持、時間はGIFの10ms単位に変換（最短20ms）。[仕様](docs/GIF_EXPORT.md)。Runtimeは変更しない。
