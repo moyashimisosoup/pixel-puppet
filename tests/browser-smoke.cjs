@@ -398,6 +398,15 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=ai-ear]").count(),0);
   await puppet.locator("#proposal-prepare").click();await puppet.getByText(/request already accepted/).waitFor();
   assert.deepEqual(puppetErrors,[]);console.log("E17 local proposal context, exact preview, playback, cancel, invalidation, explicit adoption and replay refusal PASS");
+  await puppet.locator("#clip").selectOption("breath");await puppet.locator("#rig-panel summary").click();
+  await puppet.locator('#rig-links select[data-child="other"]').selectOption("ear");
+  await puppet.locator("#clip-id").fill("linked-breath");await puppet.locator("#rig-bake").click();
+  assert.equal(await puppet.locator("#clip").inputValue(),"linked-breath");assert.equal(await puppet.locator("#frames canvas").count(),4);
+  await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,0),[52,73,63,255]);assert.deepEqual(await posePixel(5,0),[52,73,63,255]);
+  await puppet.locator("#frames button").last().click();assert.deepEqual(await posePixel(1,1),[52,73,63,255]);assert.deepEqual(await posePixel(5,1),[52,73,63,255]);
+  await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=linked-breath]").count(),0);await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#clip option[value=linked-breath]").count(),1);
+  await puppet.locator("#clip").selectOption("breath");await puppet.locator('#rig-links select[data-child="other"]').selectOption("ear");await puppet.locator('#rig-links select[data-child="ear"]').selectOption("other");await puppet.locator("#clip-id").fill("cycle");await puppet.locator("#rig-bake").click();await puppet.getByText(/cyclic parent links/).waitFor();assert.equal(await puppet.locator("#clip option[value=cycle]").count(),0);
+  assert.deepEqual(puppetErrors,[]);console.log("E20 linked motion UI: parent movement, exact child pixels, return-to-base, undo/redo and cycle refusal PASS");
   await puppet.goto(url+"studio/index.html");
   const drawingPixel=(x,y)=>puppet.locator("#preview").evaluate((c,p)=>[...c.getContext("2d").getImageData(...p,1,1).data],[x,y]);
   await puppet.locator("#board").focus();await puppet.keyboard.press("Space");await puppet.keyboard.press("ArrowRight");await puppet.keyboard.press("Space");await puppet.locator("#undo").click();

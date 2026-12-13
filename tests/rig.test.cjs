@@ -1,0 +1,43 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),E=require("../src/core.js"),L=require("../src/layers.js"),R=require("../src/rig.js");
+function fixture(){
+ const rows=Array.from({length:9},(_,y)=>Array.from({length:9},(_,x)=>y===4&&[2,4,6].includes(x)?String((x/2)):"0").join(""));
+ let p=L.migrate({version:1,width:9,height:9,palette:["#00000000","#aabbccff","#bbccddff","#ccddeeFF"],rows,parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]}}},"rig");
+ for(const [name,x] of [["body",4],["head",2],["ear",6]])p=L.cut(p,name,[36+x],[x,4]);
+ return p;
+}
+function frame(p,name,i){return E.compile(L.compile(p)).clips[name].frames[i].pixels;}
+test("nested parent translation and child-local motion bake exact pixels and preserve source",async()=>{
+ let p=fixture();p.clips.walk={loop:true,returnToBase:true,frames:[{ms:70,poses:{body:{dy:-1},head:{dx:1},ear:{dx:-1}}},{ms:90,poses:{}}]};
+ p=await L.seal(p);const before=JSON.stringify(p),q=R.bake(p,"walk","linked",[["head","body"],["ear","head"]]),v=frame(q,"linked",0);
+ assert.equal(v[3*9+4],2);assert.equal(v[3*9+3],1);assert.equal(v[3*9+6],3);
+ assert.equal(v[4*9+2],0);assert.equal(v[4*9+6],0);
+ assert.deepEqual(frame(q,"linked",1),E.compile(L.compile(p)).original);assert.equal(JSON.stringify(p),before);assert.deepEqual(q.clips.walk,p.clips.walk);assert.equal((await L.seal(q)).originalHash,p.originalHash);
+ assert.deepEqual(q.clips.linked.frames.map(f=>f.ms),[70,90]);
+});
+test("nested reflections about integer anchors and inherited visibility, variants and layer order",()=>{
+ const p=fixture();p.layers.find(l=>l.id==="head").variants={blink:[[2,3,1]]};
+ p.clips.move={loop:false,returnToBase:false,frames:[{ms:100,poses:{body:{flipX:true},head:{flipX:true,variant:"blink"},ear:{dx:-2,dy:1}}},{ms:120,poses:{body:{visible:false}}}]};
+ const q=R.bake(p,"move","linked",[["head","body"],["ear","head"]]);const poses=q.clips.linked.frames[0].poses;
+ assert.equal(poses.head.dx,4);assert.equal(poses.head.flipX,false);assert.equal(poses.head.variant,"blink");
+ assert.equal(poses.ear.dx,2);assert.equal(poses.ear.dy,1);assert.equal(poses.ear.flipX,false);
+ assert.equal(frame(q,"linked",0)[3*9+6],1);assert.equal(frame(q,"linked",0)[5*9+8],3);
+ assert.ok(frame(q,"linked",1).every(v=>v===0));assert.equal(q.clips.linked.loop,false);assert.equal(q.clips.linked.returnToBase,false);
+});
+test("reject cycles, unknown/duplicate parents, patches, custom order, out-of-bounds and locks atomically",()=>{
+ const p=fixture();p.clips.move={loop:false,returnToBase:false,frames:[{ms:100,poses:{body:{dx:3}}}]};
+ const old=JSON.stringify(p);
+ for(const links of [[],[["head","missing"]],[["head","head"]],[["head","body"],["head","ear"]],[["head","body"],["body","head"]],[["head","body"],["ear","head"],["body","ear"]]]){
+  assert.throws(()=>R.bake(p,"move","linked",links));assert.equal(JSON.stringify(p),old);
+ }
+ assert.throws(()=>R.bake(p,"move","linked",[["ear","body"]]),/out of bounds/);
+ assert.throws(()=>R.bake(p,"move","idle",[["head","body"]]),/duplicate/);
+ const q=fixture();q.locked=[38];q.clips.move={loop:false,returnToBase:false,frames:[{ms:100,poses:{body:{dy:-1}}}]};
+ assert.throws(()=>R.bake(q,"move","linked",[["head","body"]]),/protected/);
+ q.locked=[];q.clips.move.frames[0].patch=[[0,0,1]];assert.throws(()=>R.bake(q,"move","linked",[["head","body"]]),/pure poses/);
+ q.clips.move.frames[0].patch=[];q.clips.move.frames[0].order=["body","head","ear"];assert.throws(()=>R.bake(q,"move","linked",[["head","body"]]),/pure poses/);
+});
+test("identity links preserve every original frame; result remains ordinary v2",()=>{
+ const p=fixture(),q=R.bake(p,"idle","linked",[["ear","head"],["head","body"]]);
+ assert.deepEqual(frame(q,"linked",0),frame(p,"idle",0));assert.equal(q.version,2);assert.equal(Object.hasOwn(q,"rig"),false);
+});

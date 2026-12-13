@@ -5,11 +5,12 @@ const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
 const proposals=PuppetProposal.create();let proposalSerial=0,proposalView=null,proposalIndex=0,proposalPlayer=null;
+let rigLinks=new Map();
 function msg(s){$("motion-status").textContent=s;}
 function stop(){player?.destroy();player=null;}
 function resetSelection(){clearShape();mask.clear();anchor=[0,0];cursor=[0,0];layerId="";clipId=Object.keys(p.clips)[0];fi=0;}
 function validate(q){return E.compile(L.compile(q));}
-function install(q,c){stop();invalidateProposal();p=q;compiled=c;}
+function install(q,c){stop();invalidateProposal();rigLinks.clear();p=q;compiled=c;}
 function commit(fn){try{seq++;const before=p,q=fn(copy(p)),c=validate(q);undo.push(before);if(undo.length>64)undo.shift();redo=[];install(q,c);msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+e.message);return false;}}
 function undoRedo(from,to){if(!from.length||!allowShapeExit())return;seq++;const q=from.pop();to.push(p);install(q,validate(q));mask.clear();clearShape();render();msg("履歴を復元");}
 function replace(q){if(!allowShapeExit())return false;const c=validate(q);undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);resetSelection();render();msg("素材を読み込みました");return true;}
@@ -73,7 +74,7 @@ function render(){
  for(const k of ["layer-back","layer-front","set-anchor","apply-pose"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
  $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase","add-template"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
- drawBoard();preview();renderShape();
+ renderRig();drawBoard();preview();renderShape();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
 function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!compiled.original[i]||p.layers.some(l=>l.pixels.some(([x,y])=>x===pt[0]&&y===pt[1])))return;if(add)mask.add(i);else mask.delete(i);}
@@ -292,3 +293,25 @@ $("proposal-accept").onclick=()=>{
  }catch(e){invalidateProposal();proposalStatus("採用拒否: "+e.message);}
 };
 window.addEventListener("pagehide",stopProposal);
+
+function renderRig(){
+ const host=$("rig-links");host.replaceChildren();
+ for(const l of p.layers){
+  const label=document.createElement("label"),select=document.createElement("select"),row=document.createElement("div");
+  row.className="controls";label.textContent=l.id+" の親：";select.setAttribute("aria-label",l.id+" の親");
+  select.dataset.child=l.id;
+  setOptions(select,[["","連動なし"],...p.layers.filter(x=>x.id!==l.id).map(x=>[x.id,x.id])],rigLinks.get(l.id)||"");
+  select.onchange=()=>{if(select.value)rigLinks.set(l.id,select.value);else rigLinks.delete(l.id);rigStatus();};
+  label.append(select);row.append(label);host.append(row);
+ }
+ rigStatus();
+}
+function rigStatus(){
+ $("rig-info").textContent=p.layers.length<2?"部位を2つ以上作ってください。":rigLinks.size+"件の連動 / 元動作 "+clipId;
+ $("rig-bake").disabled=!rigLinks.size||p.layers.length<2;
+}
+$("rig-bake").onclick=()=>{
+ if(!allowShapeExit()||!workspaceIdle())return;
+ const name=$("clip-id").value.trim(),source=clipId,links=[...rigLinks];
+ if(commit(q=>PuppetRig.bake(q,source,name,links))){clipId=name;fi=0;render();msg("連動動作を追加しました。元の動作は保持されています。");}
+};

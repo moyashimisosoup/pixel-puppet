@@ -28,3 +28,6 @@ Read current main `c70a2f34e69f8fc24cee2a72d78031256bd313d3` and open experiment
 
 ## E14–E17 delta to E8 historical inventory
 Current evaluation allowlist adds src/gif.js and src/proposal.js (28 payload paths plus generated manifest); modified editor files also require review. E8 baseline counts above remain historical. Re-run stage-web at the exact approved release candidate. No publication approval or license granted.
+
+## E20 delta
+Add src/rig.js to the internal rehearsal allowlist (29 payload paths); no rights or deployment approval. Verify all exact paths at candidate commit.
