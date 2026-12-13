@@ -35,3 +35,5 @@
 - E21: 親子関係を任意v2メタデータとして保持し、明示設定/解除・Undo/Redo・JSON/制作セッション保存と再利用。生成済みコマは変更せず、別素材へ自動適用しない。次候補: 整数中間コマ・動作レシピ。
 
 - E22: 隣接姿勢間の整数中間コマ（1–32、4補間曲線、選択コマ時間分割、離散状態は終点切替）、元動作/総時間保持・既存検証。次候補: 生成経緯・動作レシピ。
+
+- E23a: generation metadata for template/rig/combine/tween; refuse known baked re-linking, explicit confirmation for unknown legacy clips. Historical labels, not live dependencies. E23b recipes next.

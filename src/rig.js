@@ -4,9 +4,12 @@
 const fail=m=>{throw Error(m);},own=(o,k)=>Object.hasOwn(o,k);
 const id=s=>typeof s==="string"&&/^[a-z][a-z0-9_-]{0,39}$/.test(s)&&!["constructor","prototype","__proto__"].includes(s);
 const clone=x=>JSON.parse(JSON.stringify(x));
-function bake(p,source,name,links){
+function bake(p,source,name,links,allowUnknown=false){
  L.compile(p);
  if(!id(name)||own(p.clips,name)||!own(p.clips,source))fail("invalid or duplicate clip selection");
+ const space=L.poseSpace(p.clips[source]);
+ if(space==="baked")fail("already linked motion: use the original local source");
+ if(space==="unknown"&&allowUnknown!==true)fail("unknown pose space: explicitly confirm unlinked source");
  const parent=L.validateRigLinks(p.layers,links===undefined?(p.rigLinks??[]):links);if(!parent.size)fail("select at least one parent/child link");
  const layers=new Map(p.layers.map(l=>[l.id,l])),cl=p.clips[source];
  const frames=cl.frames.map(f=>{
@@ -29,7 +32,7 @@ function bake(p,source,name,links){
   }
   return {ms:f.ms,poses};
  });
- const q=clone(p);q.clips[name]={loop:cl.loop,returnToBase:cl.returnToBase,frames};
+ const q=clone(p);q.clips[name]={loop:cl.loop,returnToBase:cl.returnToBase,frames,generation:{method:"rig",space:"baked",sources:[source],params:{links:[...parent],confirmedUnknown:space==="unknown"}}};
  // Existing compiler remains authoritative for bounds, locks, terminal and budget.
  L.compile(q);return q;
 }

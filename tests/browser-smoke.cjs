@@ -401,6 +401,7 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#clip").selectOption("breath");await puppet.locator("#rig-panel summary").click();
   await puppet.locator('#rig-links select[data-child="other"]').selectOption("ear");
   await puppet.locator("#clip-id").fill("linked-breath");await puppet.locator("#rig-bake").click();
+  assert.equal(await puppet.locator("#rig-bake").isDisabled(),true);assert.match(await puppet.locator("#rig-info").textContent(),/連動済み/);
   assert.equal(await puppet.locator("#clip").inputValue(),"linked-breath");assert.equal(await puppet.locator("#frames canvas").count(),4);
   await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,0),[52,73,63,255]);assert.deepEqual(await posePixel(5,0),[52,73,63,255]);
   await puppet.locator("#frames button").last().click();assert.deepEqual(await posePixel(1,1),[52,73,63,255]);assert.deepEqual(await posePixel(5,1),[52,73,63,255]);

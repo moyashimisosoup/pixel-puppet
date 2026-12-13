@@ -12,3 +12,6 @@ studio/motion.html: PNG/v1/v2 open, example or C08, mask paint/toggle with mouse
 
 ## Optional E21 authoring metadata
 rigLinks is an optional array of [childId,parentId] pairs, max one per child, valid layer IDs, no self-links or cycles. L.compile validates but never applies these links; L.setRigLinks returns a validated new asset with links in layer order (empty clears field). No changes to v1 portable output or original RGBA hash. Parent linking is explicit generation of a new baked clip; see LINKED_MOTION.md. Older v2 readers can ignore the metadata without changing existing compiled frames.
+
+## E23a optional clip generation
+See LINKED_MOTION.md. generation is validated authoring-only metadata: method, space, sources, params, optional edited boolean. Method-specific bounds and historical parent-link validation apply. Source names and layer IDs are historical labels; they do not create live dependencies. No metadata enters v1 output.
