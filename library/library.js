@@ -23,8 +23,7 @@ const storeKey="library";
 const empty=()=>({version:1,entries:[]});
 const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const validString=(s,n)=>typeof s==="string"&&s.length>0&&s.length<=n&&s===s.trim();
-function readRaw(){
- const q=C.read(localStorage,storeKey)??empty();
+function checkRegistry(q){
  if(!obj(q)||q.version!==1||!Array.isArray(q.entries)||q.entries.length>32)throw Error("ライブラリ形式が不正です");
  const ids=new Set();
  for(const a of q.entries){
@@ -33,6 +32,7 @@ function readRaw(){
  }
  return q;
 }
+function readRaw(){return checkRegistry(C.read(localStorage,storeKey)??empty());}
 async function validated(raw){
  const q=readRaw(),key=JSON.stringify(q);
  if(raw!==undefined&&key!==raw)throw Error("ライブラリが変更されました。再読込してください。");
@@ -40,8 +40,8 @@ async function validated(raw){
  if(JSON.stringify(readRaw())!==key)throw Error("ライブラリが変更されました。再読込してください。");
  return q;
 }
-function download(asset,name){
- const url=URL.createObjectURL(new Blob([JSON.stringify(asset,null,2)],{type:"application/json"})),a=document.createElement("a");
+function download(asset,name,compact=false){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(asset,null,compact?0:2)],{type:"application/json"})),a=document.createElement("a");
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 function button(text,action){const b=document.createElement("button");b.className="pp-button";b.textContent=text;b.onclick=action;return b;}
@@ -55,6 +55,12 @@ function card(a){
  panel.append(button("編集用JSON",()=>download(a.asset,a.key+".v2.puppet.json")),button("組込用JSON",()=>download(L.compile(a.asset),a.key+".v1.puppet.json")),button("動作を編集",()=>{
   try{sessionStorage.setItem("pixel-puppet:library-edit",JSON.stringify(a.asset));location.assign("../studio/motion.html#library");}catch(e){message("編集用転送失敗: "+e.message);}
  }),button("削除",()=>remove(a)));
+ const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="素材情報を編集";details.append(summary);
+ const name=document.createElement("input"),category=document.createElement("select"),tags=document.createElement("input");
+ name.type=tags.type="text";name.maxLength=60;tags.maxLength=160;name.value=a.name;tags.value=a.tags.join(", ");
+ for(const [v,t] of Object.entries(categories)){const o=document.createElement("option");o.value=v;o.textContent=t;category.append(o);}category.value=a.category;
+ for(const [label,input] of [["素材名",name],["分類",category],["タグ",tags]]){const l=document.createElement("label");l.textContent=label+" ";l.append(input);details.append(l,document.createElement("br"));}
+ details.append(button("素材情報を保存",()=>editMetadata(a,name.value,category.value,tags.value)));panel.append(details);
  return panel;
 }
 function renderLocal(){
@@ -72,7 +78,7 @@ async function refresh(){
 }
 function syncPending(){
  $("local-add").disabled=!pending||busy;$("local-cancel").disabled=!pending||busy;
- $("local-file").disabled=busy;
+ $("local-file").disabled=busy;for(const id of ["backup-export","backup-file","bundle-export"])$(id).disabled=busy;
 }
 async function prepare(get,label){
  if(busy)return;
@@ -96,6 +102,20 @@ $("local-add").onclick=async()=>{
   C.store(localStorage,storeKey,q);pending=null;entries=q.entries;readSeq++;renderLocal();pendingMessage("新規素材を登録しました");
  }catch(e){pendingMessage("登録失敗: "+e.message);}finally{busy=false;syncPending();}
 };
+function metadata(name,category,raw){
+ name=name.trim();const tags=[...new Set(raw.split(/[,、]/).map(t=>t.trim()).filter(Boolean))];
+ if(!validString(name,60)||!Object.hasOwn(categories,category)||tags.length>12||tags.some(t=>!validString(t,24)))throw Error("名前は1〜60文字、タグは各24文字・12個以内です");
+ return {name,category,tags};
+}
+async function editMetadata(a,name,category,tags){
+ if(busy)return;
+ busy=true;syncPending();
+ try{
+  const fields=metadata(name,category,tags),q=await validated(),i=q.entries.findIndex(x=>x.key===a.key);
+  if(i<0||JSON.stringify(q.entries[i])!==JSON.stringify(a))throw Error("素材が変更されました。再読込してください。");
+  q.entries[i]={...q.entries[i],...fields};C.store(localStorage,storeKey,q);entries=q.entries;readSeq++;renderLocal();message("素材情報を保存しました");
+ }catch(e){message("変更失敗: "+e.message);}finally{busy=false;syncPending();}
+}
 async function remove(a){
  if(busy||!confirm("「"+a.name+"」を端末の素材ライブラリから削除しますか？"))return;
  busy=true;syncPending();
@@ -105,6 +125,43 @@ async function remove(a){
   q.entries=q.entries.filter(x=>x.key!==a.key);C.store(localStorage,storeKey,q);entries=q.entries;readSeq++;renderLocal();
  }catch(e){message("削除失敗: "+e.message);}finally{busy=false;syncPending();}
 }
+const packMessage=s=>$("pack-status").textContent=s;
+const byteLength=s=>new TextEncoder().encode(s).length;
+const digest=async s=>"sha256:"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,"0")).join("");
+async function packAction(fn){
+ if(busy)return;busy=true;syncPending();packMessage("検証中");
+ try{await fn();}catch(e){packMessage("処理拒否: "+e.message);}finally{busy=false;syncPending();}
+}
+$("backup-export").onclick=()=>packAction(async()=>{
+ const q=await validated();download({format:"pixel-puppet-library-backup",version:1,registry:q},"puppet-library.backup.json",true);packMessage(q.entries.length+"素材のバックアップを出力しました");
+});
+$("backup-file").onchange=()=>{
+ const f=$("backup-file").files[0];$("backup-file").value="";if(!f)return;
+ packAction(async()=>{
+  if(f.size>4*1024*1024+256)throw Error("バックアップサイズ超過");
+  const b=JSON.parse(await f.text());if(b?.format!=="pixel-puppet-library-backup"||b.version!==1)throw Error("バックアップ形式が不正です");
+  const incoming=checkRegistry(b.registry);for(const a of incoming.entries)await L.seal(a.asset);
+  const q=await validated(),byId=new Map(q.entries.map(a=>[a.key,a])),added=[];
+  for(const a of incoming.entries){const old=byId.get(a.key);if(old){if(JSON.stringify(old)!==JSON.stringify(a))throw Error("同一IDで内容が異なります: "+a.name);}else added.push(a);}
+  if(q.entries.length+added.length>32)throw Error("最大32素材です");
+  const merged={version:1,entries:[...q.entries,...added]};
+  if(byteLength(JSON.stringify({format:1,slot:storeKey,asset:merged}))>4*1024*1024)throw Error("保存容量上限（4 MiB）");
+  if(!added.length){packMessage("追加0素材 / 既存 "+incoming.entries.length+"素材をスキップ");return;}
+  if(!confirm(added.length+"素材を追加します。既存 "+(incoming.entries.length-added.length)+"素材はスキップし、現在の素材を上書きしません。")){packMessage("復元を取り消しました");return;}
+  // No await between the current registry check and the synchronous storage write.
+  if(JSON.stringify(readRaw())!==JSON.stringify(q))throw Error("ライブラリが変更されました。再読込してください。");
+  C.store(localStorage,storeKey,merged);entries=merged.entries;readSeq++;renderLocal();packMessage(added.length+"素材を追加復元しました");
+ });
+};
+$("bundle-export").onclick=()=>packAction(async()=>{
+ const q=await validated(),manifest=[],assets=[];
+ for(const a of q.entries){
+  const project=L.compile(a.asset),json=JSON.stringify(project),c=E.compile(project);
+  manifest.push({key:a.key,name:a.name,category:a.category,tags:a.tags,width:c.width,height:c.height,clips:Object.keys(c.clips),originalHash:a.asset.originalHash,sha256:await digest(json),bytes:byteLength(json),rights:"unverified"});
+  assets.push({key:a.key,project});
+ }
+ download({format:"pixel-puppet-runtime-pack",version:1,manifest,assets},"puppet-runtime.pack.json",true);packMessage(assets.length+"素材の組込用パックを出力しました");
+});
 $("local-search").oninput=renderLocal;$("local-filter").onchange=renderLocal;$("local-refresh").onclick=refresh;
 addEventListener("storage",e=>{if(e.key==="pixel-puppet:checkpoint:v1:library")refresh();});
 refresh();
