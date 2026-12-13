@@ -1,7 +1,7 @@
 /* Pixel Puppet evaluation GIF export; authoring only, no Runtime dependency. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("./core.js"));else root.PuppetGIF=factory(root.PixelPuppet);})(globalThis,function(E){
 "use strict";
-// Native-size GIF89a. Fixed 16-entry palette; bounded literal LZW with frequent clears.
+// Native-size GIF89a. Fixed 16-entry palette; bounded 12-bit dictionary LZW.
 // No quantization, dithering, resampling or external dependencies.
 function encode(project,clipName){
  const c=E.compile(project);
@@ -21,11 +21,25 @@ function encode(project,clipName){
   // Full-canvas frames, disposal=restore background, transparent palette index 0.
   put(0x21,0xf9,4,0x09);word(cs);put(0,0);
   put(0x2c);word(0);word(0);word(w);word(h);put(0,4);
-  let bits=0,n=0,block=[];
-  function emit(v){bits|=v<<n;n+=5;while(n>=8){block.push(bits&255);bits>>>=8;n-=8;if(block.length===255){put(255,...block);block=[];}}}
-  // Clear before the LZW dictionary grows enough to require a sixth bit.
-  for(let i=0;i<f.pixels.length;i++){if(i%8===0)emit(16);emit(f.pixels[i]);}
-  emit(17);if(n)block.push(bits&255);
+  let bits=0,n=0,block=[],width=5,next=18;
+  // Prefix code + 4-bit suffix gives a collision-free integer key.
+  // Dictionary is per frame; at 4096 entries clear rather than grow.
+  const dictionary=new Map();
+  function emit(v){bits|=v<<n;n+=width;while(n>=8){block.push(bits&255);bits>>>=8;n-=8;if(block.length===255){put(255,...block);block=[];}}}
+  function reset(){dictionary.clear();width=5;next=18;}
+  // GIF decoder creates a dictionary entry one data code behind the encoder.
+  // Emit the boundary code at the old width, then widen before the next code.
+  function dataCode(v){emit(v);if(width<12&&next===(1<<width))width++;}
+  emit(16);let prefix=f.pixels[0];
+  for(let i=1;i<f.pixels.length;i++){
+   const suffix=f.pixels[i],key=prefix*16+suffix,found=dictionary.get(key);
+   if(found!==undefined){prefix=found;continue;}
+   dataCode(prefix);
+   if(next<4096)dictionary.set(key,next++);
+   else{emit(16);reset();}
+   prefix=suffix;
+  }
+  dataCode(prefix);emit(17);if(n)block.push(bits&255);
   if(block.length)put(block.length,...block);put(0);
  }
  put(0x3b);

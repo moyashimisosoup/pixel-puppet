@@ -34,3 +34,6 @@ Optional Motion Studio panel; minimal context export, strict new-clip proposal, 
 
 ## E18a independent OSS format check
 Pillow and ImageMagick local synthetic 9-frame decode parity confirmed at E17 baseline; Pillow independent encode also matched. Measured compression gap, no third-party production code or packages. Optional reproduction and pending hands-on editor comparison: OSS_EVALUATION.md. Existing isolated consumer and pinned C08 tests do not constitute actual consumer integration.
+
+## E19 GIF compression
+Authoring-only bounded dictionary compression; exact indexed frames, delays and loop semantics unchanged. Independent reader and browser regression plus deterministic size gate against E18a fixture. No Runtime change or external code. Physical device and rights approval remain separate.

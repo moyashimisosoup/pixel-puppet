@@ -68,3 +68,6 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 
 ## E18a OSS GIF比較（評価）
 - 合成GIFのPillow/ImageMagick独立復号・Pillow再符号化比較を実施。画素・透明・時間一致、圧縮効率に改善余地。[再現手順・比較結果](docs/OSS_EVALUATION.md)。外部エディタ本体での操作比較はE18b。
+
+## E19 GIF辞書圧縮（評価）
+- 原寸・画素・透過・時間・ループを保ったまま、最大12bitのGIF辞書圧縮に変更。既存Runtime・素材形式・制作画面は変更なし。[仕様](docs/GIF_EXPORT.md)。
