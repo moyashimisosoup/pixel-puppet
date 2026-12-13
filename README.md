@@ -65,3 +65,6 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 
 ## E17 AI動作提案（ローカル評価）
 - Motion Studioの任意パネルで制作情報JSONを出力し、追加動作の提案JSONを検証・コマ確認・再生・明示採用。既存素材と原画を維持し、期限・元素材ハッシュ・重複IDを検査。外部AI接続なし。[仕様](docs/LOCAL_MOTION_PROPOSAL.md)。
+
+## E18a OSS GIF比較（評価）
+- 合成GIFのPillow/ImageMagick独立復号・Pillow再符号化比較を実施。画素・透明・時間一致、圧縮効率に改善余地。[再現手順・比較結果](docs/OSS_EVALUATION.md)。外部エディタ本体での操作比較はE18b。

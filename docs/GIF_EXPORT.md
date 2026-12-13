@@ -3,3 +3,6 @@ Motion Studio → 使う → 選択動作のGIF. A pending shape draft must be s
 GIF stores centiseconds, not arbitrary milliseconds. Cumulative target rounds to nearest 10ms, with a 20ms minimum per frame to reduce common decoder clamping. Source and encoded total are reported; individual durations and total may differ, especially repeated 16ms frames. JSON remains exact timing source. Some viewers may apply additional timing policies. Use PNG/JSON or Runtime for exact ms scheduling.
 Tests: independent GIF block/LZW reader checks palette, transparency flag/disposal, index pixels, C08 all clips, loop and duration, large block boundaries and invalid input. Browser smoke downloads real GIF and uses Chromium ImageDecoder to compare decoded RGBA and delays. Physical Safari/iOS and compression optimization are later gates.
 No runtime module change, external code, external service, Pages or rights grant.
+
+## E18a independent format comparison
+See OSS_EVALUATION.md for actual Pillow/ImageMagick synthetic decode tests and size results. Large repetitive 128px trial: 34823 bytes vs Pillow 1991 bytes, both exact decoded pixels. Prioritize dictionary compression without changing representation or timing; no Runtime change or dependency import.
