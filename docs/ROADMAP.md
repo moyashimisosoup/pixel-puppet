@@ -7,3 +7,7 @@
 - E5: Pixel UI Kit。9-slice・ボタン・枠・ゲージ・アイコン・小演出、別アプリ利用。
 - E6: AI制作CLI・素材ライブラリ・動作テンプレート。外部ツール実地比較、別セッションで再現できるガイド。
 - E7: 正式ライセンス（権利確認・承認）、配布・第三者導入・スマホ実機。Pagesは別承認・Actions・allowlist。
+
+- E8: Runtime live reduced-motion対応、権利/公開/AI Bridge評価（PR #8/#9）。
+- E9: Motion Studioの実画素タイムライン・未確定形状保護（PR #10）。
+- E10: Motion制作セッションの明示保存/復元、形状下書きとUndo/Redo永続化。複数素材管理・Drawing履歴・実機は別段階。
