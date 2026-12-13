@@ -27,3 +27,6 @@ The four editor/engine programs were not installed in the available execution co
 
 ## E18b isolated editor/engine acceptance plan
 Use the same synthetic fixtures, then only rights-cleared C08 if authorized. Record exact installed version/commit, import and frame-edit operations, export format, frame pixel/alpha/delay parity against v1 compiler, loop semantics, sheet layout and edit time/operations from observed trial (no guessed productivity numbers). Compare motion combination, layers, anchors, exact original restoration, runtime gzip/CPU and teardown on identical cases where supported. Piskel/Pixelorama/LibreSprite are editing references, ink-and-bones is a candidate for hierarchical poses, not an automatic adoption. Evaluate new dependencies, rights and reproducibility separately.
+
+## E20 hierarchy design review
+Reviewed PixelOver scene/bone hierarchy and Godot Skeleton2D local transform documentation alongside ink-and-bones README. See LINKED_MOTION.md for the independent authoring-only integer bake design. This is a concept comparison, not a completed external tool trial; E18b remains open.

@@ -37,3 +37,6 @@ Pillow and ImageMagick local synthetic 9-frame decode parity confirmed at E17 ba
 
 ## E19 GIF compression
 Authoring-only bounded dictionary compression; exact indexed frames, delays and loop semantics unchanged. Independent reader and browser regression plus deterministic size gate against E18a fixture. No Runtime change or external code. Physical device and rights approval remain separate.
+
+## E20 linked motion
+Optional temporary hierarchy in Motion Studio, new ordinary v2 clip only. Parent/child affine integer translation/reflection, inherited visibility, compiler validation, no live runtime dependency. See LINKED_MOTION.md. External tool execution and physical device testing remain pending.
