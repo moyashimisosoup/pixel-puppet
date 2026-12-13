@@ -23,6 +23,8 @@ function render(){
  if(document.activeElement===board){ctx.strokeStyle="#1a719a";ctx.lineWidth=2;ctx.strokeRect(cursor[0]*z+1,cursor[1]*z+1,Math.max(1,z-2),Math.max(1,z-2));}
  const hist=draft.history();$("undo").disabled=!hist.undo||!!drag;$("redo").disabled=!hist.redo||!!drag;
  $("save-json").disabled=$("save-png").disabled=$("send-motion").disabled=!!drag;
+ $("drawing-work-save").disabled=$("drawing-work-export").disabled=!!drag;
+ $("drawing-history").textContent="戻す "+hist.undo+" / やり直す "+hist.redo+"（合計最大64）";
  syncPalette(s);
 }
 function run(fn){try{if(drag)finish(false);seq++;fn();status("準備完了");render();}catch(e){status("操作拒否: "+e.message);render();}}
@@ -59,3 +61,22 @@ $("checkpoint-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"draw
 $("save-json").onclick=()=>run(()=>download(new Blob([JSON.stringify(draft.asset(),null,2)],{type:"application/json"}),"draft.puppet.json"));
 $("save-png").onclick=()=>run(()=>{draft.asset();preview.toBlob(b=>{if(b)download(b,"draft.png");},"image/png");});
 render();
+
+const drawingLimit=4*1024*1024;
+const exactDrawing=(o,keys)=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+function drawingWorkspace(){
+ if(drag)throw Error("描画を確定してください");
+ return {version:1,history:draft.workspace(),selection:{tool,selected,cursor:cursor.slice(),grid:$("grid").checked,color:$("color").value}};
+}
+function restoreDrawing(v){
+ if(drag)throw Error("描画を確定してください");
+ if(!exactDrawing(v,["version","history","selection"])||v.version!==1)throw Error("不正な制作セッション");
+ const t=v.selection,s=v.history?.current;
+ if(!exactDrawing(t,["tool","selected","cursor","grid","color"])||!["pencil","eraser","fill","pick","line","rect"].includes(t.tool)||!s||!Array.isArray(s.palette)||!Number.isInteger(t.selected)||t.selected<0||t.selected>=s.palette.length||!Array.isArray(t.cursor)||t.cursor.length!==2||!t.cursor.every((n,i)=>Number.isInteger(n)&&n>=0&&n<(i?s.height:s.width))||typeof t.grid!=="boolean"||typeof t.color!=="string"||!/^#[0-9a-f]{6}$/i.test(t.color))throw Error("不正な制作セッション選択情報");
+ draft.restoreWorkspace(v.history);seq++;selected=t.selected;cursor=t.cursor.slice();selectTool(t.tool);$("grid").checked=t.grid;$("color").value=t.color;$("width").value=s.width;$("height").value=s.height;render();status("制作セッションを復元しました");
+}
+$("drawing-work-save").onclick=()=>{try{PuppetCheckpoint.store(localStorage,"drawing-work",drawingWorkspace());status("制作セッションを端末に保存しました");}catch(e){status("制作セッション保存失敗: "+e.message);}};
+$("drawing-work-load").onclick=()=>{try{const v=PuppetCheckpoint.read(localStorage,"drawing-work");if(!v)throw Error("保存された制作セッションがありません");restoreDrawing(v);}catch(e){status("制作セッション復元失敗: "+e.message);}};
+$("drawing-work-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"drawing-work");status("制作セッション保存を消去しました");}catch(e){status("消去失敗: "+e.message);}};
+$("drawing-work-export").onclick=()=>{try{const data=JSON.stringify({format:"pixel-puppet-drawing-workspace",version:1,workspace:drawingWorkspace()});if(new TextEncoder().encode(data).length>drawingLimit)throw Error("4MiB上限");download(new Blob([data],{type:"application/json"}),"drawing-workspace.json");status("制作セッションJSONを出力しました");}catch(e){status("出力失敗: "+e.message);}};
+$("drawing-work-file").onchange=async()=>{const file=$("drawing-work-file").files[0];$("drawing-work-file").value="";if(!file)return;const token=++seq;try{if(file.size>drawingLimit)throw Error("4MiB上限");const v=JSON.parse(await file.text());if(token!==seq||drag)throw Error("操作中のため再試行してください");if(!exactDrawing(v,["format","version","workspace"])||v.format!=="pixel-puppet-drawing-workspace"||v.version!==1)throw Error("不正な制作セッション形式");if(confirm("現在の制作セッションを置き換えますか？"))restoreDrawing(v.workspace);}catch(e){if(token===seq)status("取込失敗: "+e.message);}};

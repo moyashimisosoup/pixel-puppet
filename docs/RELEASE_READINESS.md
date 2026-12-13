@@ -25,3 +25,6 @@ Selected committed clip only, original native size, full frames, indexed transpa
 
 ## E15 motion composition
 Two pure pose clips can be combined in parallel on distinct layers or sequentially. Same start, union of timing boundaries, short track holds last pose. No raster patch, custom order, same-layer parallel conflicts or sub-16ms intervals. New clip only, existing compiler and undo/redo; no Runtime change. See MOTION_COMPOSITION.md.
+
+## E16 Drawing workspace
+Separate drawing-work slot and portable versioned JSON; compact indexed snapshots for current and up to 64 undo/redo states, plus tool, selected color, color input, cursor and grid. Validate all snapshots before restore, reject incomplete strokes; import requires explicit confirmation. Old drawing slot remains static draft only. No autosave or sync. See DRAWING_WORKSPACE.md.

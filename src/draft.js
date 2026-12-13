@@ -9,6 +9,16 @@ function blank(w=16,h=16){
  if(!int(w,1,128)||!int(h,1,128))fail("dimensions must be 1..128");
  return {width:w,height:h,palette:["#00000000","#283b36ff","#8aa698ff","#eadfc6ff","#bd6f72ff"],pixels:new Uint8Array(w*h)};
 }
+function encode(s){
+ const rows=Array.from({length:s.height},(_,y)=>Array.from(s.pixels.subarray(y*s.width,(y+1)*s.width),v=>v.toString(16)).join(""));
+ return {width:s.width,height:s.height,palette:s.palette.slice(),rows};
+}
+const exact=(o,keys)=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+function decode(s){
+ if(!exact(s,["width","height","palette","rows"]))fail("invalid drawing snapshot");
+ const c=E.compile({version:1,...s,parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]}}});
+ return {width:c.width,height:c.height,palette:c.palette,pixels:c.original};
+}
 function create(w=16,h=16){
  let s=blank(w,h),undo=[],redo=[],pending=null;
  function ready(){if(pending)fail("finish stroke first");}
@@ -25,6 +35,14 @@ function create(w=16,h=16){
  const api={
  snapshot(){return copy(s);},
  history(){return {undo:undo.length,redo:redo.length,stroke:!!pending};},
+ workspace(){ready();return {version:1,current:encode(s),undo:undo.map(encode),redo:redo.map(encode)};},
+ restoreWorkspace(v){
+  ready();
+  if(!exact(v,["version","current","undo","redo"])||v.version!==1||!Array.isArray(v.undo)||!Array.isArray(v.redo)||v.undo.length+v.redo.length>64)fail("invalid drawing workspace");
+  // Decode every snapshot before replacing any live state.
+  const next=decode(v.current),u=v.undo.map(decode),r=v.redo.map(decode);
+  s=next;undo=u;redo=r;
+ },
  reset(w,h){transact(()=>{s=blank(w,h);});},
  // Explicit fork: only base pixels/palette; motion, parts and locks do not carry over.
  fork(project){const c=E.compile(project);transact(()=>{s={width:c.width,height:c.height,palette:c.palette.slice(),pixels:c.original.slice()};});},
