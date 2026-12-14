@@ -216,7 +216,9 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await posePixel(1,1),[40,59,54,255]);
   const transferBoard=puppet.locator("#mask-board"),tb=await transferBoard.boundingBox();
   await transferBoard.click({position:{x:tb.width*1.5/16,y:tb.height*1.5/16}});
+  assert.match(await puppet.locator("#mask-info").textContent(),/^1画素選択/,"transfer board click must select original pixel (1,1)");
   await puppet.locator("#part-id").fill("eye");await puppet.locator("#part-role").fill("eyes");await puppet.locator("#add-part").click();
+  assert.equal(await puppet.locator("#layer").inputValue(),"eye",await puppet.locator("#motion-status").textContent());
   await puppet.locator("#copy-variant").click();assert.deepEqual(JSON.parse(await puppet.locator("#variant-data").inputValue()),[[1,1,1]]);
   const sb=puppet.locator("#shape-board"),sbbox=await sb.boundingBox();await puppet.locator("#shape-erase").click();
   await sb.click({position:{x:sbbox.width*1.5/16,y:sbbox.height*1.5/16}});
