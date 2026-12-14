@@ -70,5 +70,26 @@ function recipe(p,kind,bindings,name,linked=false){
  result.clips[name]={...clone(cl),generation:{...generation,space:linked?"baked":"local",params:{kind,bindings:clone(bindings),links}}};
  L.compile(result);return result;
 }
-return Object.freeze({bake,recipe});
+// Original synthetic teaching sprite. No external artwork or consumer assets.
+function practice(){
+ const w=16,h=16,rows=Array.from({length:h},()=>Array(w).fill("0")),parts=[];
+ const part=(id,role,anchor,pixels,variants={})=>{for(const [x,y,c] of pixels){if(rows[y][x]!=="0")fail("practice parts overlap");rows[y][x]=String(c);}parts.push({id,role,anchor,pixels,variants});};
+ const rect=(x,y,width,height,c)=>Array.from({length:width*height},(_,i)=>[x+i%width,y+Math.floor(i/width),c]);
+ const body=[...rect(5,8,6,3,1),...rect(6,11,4,1,1)];
+ part("torso","body",[8,10],body,{stretch:[...rect(4,9,8,2,1),...rect(5,11,6,1,1)]});
+ const eyes=[[5,5,2],[6,5,2],[9,5,2],[10,5,2]];
+ const eyeKeys=new Set(eyes.map(([x,y])=>x+","+y));
+ const head=[...rect(4,4,8,4,1).filter(([x,y])=>!eyeKeys.has(x+","+y)),[4,2,1],[4,3,1],[5,3,1],[10,3,1],[11,3,1],[11,2,1],[12,4,1],[7,6,3]];
+ // Last nose pixel replaces a head pixel, not an additional layer.
+ const headMap=new Map(head.map(a=>[a[0]+","+a[1],a])),headPixels=[...headMap.values()];
+ part("face","head",[8,6],headPixels,{poke:headPixels.map(([x,y,c])=>[x+(x>=10?1:0),y,c])});
+ part("gaze","eyes",[8,5],eyes,{closed:[[5,5,3],[6,5,3],[9,5,3],[10,5,3]]});
+ part("tail-tip","tail",[11,10],[[11,10,1],[12,10,1],[13,9,1],[13,8,1]]);
+ part("paw-a","foot",[6,12],[[5,12,1],[6,12,1]],{step:[[5,11,1],[6,11,1],[5,12,1]]});
+ part("paw-b","foot",[10,12],[[9,12,1],[10,12,1]],{step:[[9,11,1],[10,11,1],[10,12,1]]});
+ let p=L.migrate({version:1,width:w,height:h,palette:["#00000000","#34493fff","#dce9d2ff","#b88360ff"],rows:rows.map(r=>r.join("")),parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:500,ops:[]}]}}},"practice-cat");
+ for(const l of parts){p=L.cut(p,l.id,l.pixels.map(([x,y])=>y*w+x),l.anchor,l.role);for(const [name,pixels] of Object.entries(l.variants))p=L.setVariant(p,l.id,name,pixels);}
+ return L.setRigLinks(p,[["face","torso"],["gaze","face"],["tail-tip","torso"]]);
+}
+return Object.freeze({bake,recipe,practice});
 });

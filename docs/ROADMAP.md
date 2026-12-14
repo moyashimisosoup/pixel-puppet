@@ -39,3 +39,5 @@
 - E23a: generation metadata for template/rig/combine/tween; refuse known baked re-linking, explicit confirmation for unknown legacy clips. Historical labels, not live dependencies. E23b recipes next.
 
 - E23b: 8 role-based recipe candidates, explicit slot binding, required variants, optional saved hierarchy, isolated preview and adoption. Existing template/composition/rig/compiler reused. E24 UI and additional recipe quality evaluation next.
+
+- E24a: guided navigation and status, editable semantic roles, hierarchy tree with part selection, mobile preview-first, prepared synthetic practice cat, all eight recipe adoption/geometry tests. E24b: further visual quality, practical save/reopen and delivery evaluation.

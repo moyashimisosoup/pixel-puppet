@@ -216,7 +216,9 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await posePixel(1,1),[40,59,54,255]);
   const transferBoard=puppet.locator("#mask-board"),tb=await transferBoard.boundingBox();
   await transferBoard.click({position:{x:tb.width*1.5/16,y:tb.height*1.5/16}});
+  assert.match(await puppet.locator("#mask-info").textContent(),/^1画素選択/,"transfer board click must select original pixel (1,1)");
   await puppet.locator("#part-id").fill("eye");await puppet.locator("#part-role").fill("eyes");await puppet.locator("#add-part").click();
+  assert.equal(await puppet.locator("#layer").inputValue(),"eye",await puppet.locator("#motion-status").textContent());
   await puppet.locator("#copy-variant").click();assert.deepEqual(JSON.parse(await puppet.locator("#variant-data").inputValue()),[[1,1,1]]);
   const sb=puppet.locator("#shape-board"),sbbox=await sb.boundingBox();await puppet.locator("#shape-erase").click();
   await sb.click({position:{x:sbbox.width*1.5/16,y:sbbox.height*1.5/16}});
@@ -448,6 +450,22 @@ const server=http.createServer((req,res)=>{
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=recipe-breath]").count(),0);
   await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#clip option[value=recipe-breath]").count(),1);
   assert.deepEqual(puppetErrors,[]);console.log("E23b semantic recipes: missing role, preview pixels, cancel, explicit adoption and undo/redo PASS");
+  await puppet.locator("#practice-cat").click();await puppet.getByText("素材を読み込みました",{exact:true}).waitFor();
+  await puppet.locator("#jump-rig").click();assert.equal(await puppet.locator("#rig-panel").evaluate(e=>e.open),true);
+  await puppet.locator('#rig-tree button[data-part="face"]').click();assert.equal(await puppet.locator("#pose-layer").inputValue(),"face");
+  await puppet.locator("#edit-role").fill("custom-head");await puppet.locator("#apply-role").click();assert.match(await puppet.locator("#layer-info").textContent(),/custom-head/);
+  await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#edit-role").inputValue(),"head");
+  const recipeCases=["breath","sleep","wake","turn","surprise","walk","stretch","poke"];
+  for(const kind of recipeCases){
+   await puppet.locator("#recipe-kind").selectOption(kind);await puppet.locator("#clip-id").fill("try-"+kind);
+   if(kind==="walk"){await puppet.locator('#recipe-slots select[data-slot="left"]').selectOption("paw-a");await puppet.locator('#recipe-slots select[data-slot="right"]').selectOption("paw-b");}
+   await puppet.locator("#recipe-linked").check();await puppet.locator("#recipe-preview-button").click();assert.equal(await puppet.locator("#recipe-preview").isVisible(),true,kind);
+   await puppet.locator("#recipe-accept").click();assert.equal(await puppet.locator("#clip").inputValue(),"try-"+kind);
+  }
+  const e24dl=puppet.waitForEvent("download");await puppet.locator("#save-v2").click();const e24asset=JSON.parse(fs.readFileSync(await (await e24dl).path()));assert.equal(Object.keys(e24asset.clips).length,9);
+  const e24mobile=await browser.newPage({viewport:{width:320,height:700},hasTouch:true,isMobile:true});
+  try{await e24mobile.goto(url+"studio/motion.html");await e24mobile.locator("#practice-cat").click();await e24mobile.getByText("素材を読み込みました",{exact:true}).waitFor();await e24mobile.locator("#jump-rig").click();assert.equal(await e24mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await e24mobile.locator('#rig-tree button[data-part="gaze"]').click();assert.equal(await e24mobile.locator("#pose-layer").inputValue(),"gaze");}finally{await e24mobile.close();}
+  assert.deepEqual(puppetErrors,[]);console.log("E24 guided navigation, role update/undo, hierarchy selection, eight recipe adoptions, v2 export and 320px layout PASS");
   await puppet.goto(url+"studio/index.html");
   const drawingPixel=(x,y)=>puppet.locator("#preview").evaluate((c,p)=>[...c.getContext("2d").getImageData(...p,1,1).data],[x,y]);
   await puppet.locator("#board").focus();await puppet.keyboard.press("Space");await puppet.keyboard.press("ArrowRight");await puppet.keyboard.press("Space");await puppet.locator("#undo").click();
