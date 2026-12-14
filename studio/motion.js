@@ -84,7 +84,7 @@ function render(){
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
 function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!compiled.original[i]||p.layers.some(l=>l.pixels.some(([x,y])=>x===pt[0]&&y===pt[1])))return;if(add)mask.add(i);else mask.delete(i);}
-board.onpointerdown=e=>{if(drag||e.button!==0||!e.isPrimary)return;e.preventDefault();board.focus();const pt=at(e);drag={id:e.pointerId,add:!mask.has(pt[1]*p.width+pt[0]),before:new Set(mask),anchor:anchor.slice(),last:pt};board.setPointerCapture(e.pointerId);visit(pt,drag.add);drawBoard();};
+board.onpointerdown=e=>{if(drag||e.button!==0||!e.isPrimary)return;e.preventDefault();const pt=at(e);board.focus({preventScroll:true});drag={id:e.pointerId,add:!mask.has(pt[1]*p.width+pt[0]),before:new Set(mask),anchor:anchor.slice(),last:pt};board.setPointerCapture(e.pointerId);visit(pt,drag.add);drawBoard();};
 board.onpointermove=e=>{if(drag?.id!==e.pointerId)return;const pt=at(e),last=drag.last,steps=Math.max(Math.abs(pt[0]-last[0]),Math.abs(pt[1]-last[1]),1);for(let k=1;k<=steps;k++)visit([Math.round(last[0]+(pt[0]-last[0])*k/steps),Math.round(last[1]+(pt[1]-last[1])*k/steps)],drag.add);drag.last=pt;drawBoard();};
 board.onpointerup=e=>{if(drag?.id===e.pointerId){board.onpointermove(e);drag=null;}};
 board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId){mask=drag.before;anchor=drag.anchor;drag=null;drawBoard();}};
