@@ -166,6 +166,13 @@ async function hash(p){
  return "sha256:"+Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function seal(p){compile(p);const value=await hash(p);if(p.originalHash!==undefined&&p.originalHash!==value)fail("original hash mismatch");return {...clone(p),originalHash:value};}
+function setRole(p,layer,role){
+ compile(p);
+ if(typeof role!=="string"||(role!==""&&!id(role)))fail("invalid role");
+ const q=clone(p),l=q.layers.find(l=>l.id===layer);if(!l)fail("unknown layer");
+ if(role)l.role=role;else delete l.role;
+ compile(q);return q;
+}
 function setVariant(p,layer,name,pixels){
  if(!id(name)||name==="base")fail("invalid variant name");
  const q=clone(p),l=q.layers.find(l=>l.id===layer);if(!l)fail("unknown layer");
@@ -258,5 +265,5 @@ function tween(p,source,index,count,curve,name){
  const q=clone(p);q.clips[name]={...clone(cl),frames:[...clone(cl.frames.slice(0,index)),...out,...clone(cl.frames.slice(index+1))],generation:{method:"tween",space:poseSpace(cl),sources:[source],params:{index,count,curve}}};
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec});
+return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec,setRole});
 });

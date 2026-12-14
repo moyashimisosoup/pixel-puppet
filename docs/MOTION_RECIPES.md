@@ -13,3 +13,6 @@ Motion Studio > 動作レシピ. Enter a new clip name. Roles are explicit layer
 | poke | head / poke | Hold explicit shape then return |
 
 These are starter recipes, not automatic animation quality guarantees. Symmetrical head reflection can look unchanged; body movement may need an explicitly configured rig. No arbitrary shape generation or external code. Saved generation is authoring metadata, not cryptographic provenance. Source layers, variants and original remain unchanged. Recipe parameters do not create live dependencies.
+
+## E24a ready-to-use practice sprite
+Motion Studio > すぐ動かせる猫 loads an original synthetic 16×16 six-part cat with saved links and explicit closed/step/stretch/poke shapes. Each of the eight recipes can be previewed and adopted; select the two distinct feet for walk. This is a teaching example, not a production-quality character. Roles can be edited on existing parts, and the parent tree selects parts without altering poses. The tree limits indentation for narrow screens. Preview and status remain independent of saved output.

@@ -118,3 +118,19 @@ test("E23b required variants and distinct feet are enforced, sleep/wake endpoint
  assert.deepEqual(Object.keys(w.clips.walk.frames[3].poses),[p.layers[2].id]);
  assert.deepEqual(frame(w,"walk",4),E.compile(L.compile(w)).original);
 });
+
+test("E24 role edit is metadata only, validated and roundtrippable",async()=>{
+ const p=R.practice(),before=JSON.stringify(p),q=L.setRole(p,"torso","custom-body");
+ assert.equal(JSON.stringify(p),before);assert.deepEqual(L.compile(q),L.compile(p));assert.equal((await L.seal(q)).originalHash,(await L.seal(p)).originalHash);
+ assert.equal(L.poseSpace(q.clips.idle),"unknown");assert.throws(()=>L.setRole(q,"torso","Bad role"));assert.throws(()=>L.setRole(q,"missing","head"));
+ assert.equal(Object.hasOwn(L.setRole(q,"torso","").layers[0],"role"),false);
+});
+test("E24 practice cat supports all eight recipes with changed pixels and preserved source",()=>{
+ const p=R.practice(),before=JSON.stringify(p),bindings={breath:{body:"torso"},sleep:{eyes:"gaze"},wake:{eyes:"gaze"},turn:{head:"face"},surprise:{head:"face",tail:"tail-tip"},walk:{left:"paw-a",right:"paw-b"},stretch:{body:"torso"},poke:{head:"face"}};
+ for(const [kind,b] of Object.entries(bindings))for(const linked of [false,true]){
+  const q=R.recipe(p,kind,b,"made",linked),c=E.compile(L.compile(q)),frames=c.clips.made.frames;
+  assert.ok(frames.some(f=>f.pixels.some((v,i)=>v!==c.original[i])),kind+" must visibly change");
+  if(q.clips.made.returnToBase)assert.deepEqual(frames.at(-1).pixels,c.original);
+  assert.equal(L.poseSpace(q.clips.made),linked?"baked":"local");assert.equal(JSON.stringify(p),before);
+ }
+});
