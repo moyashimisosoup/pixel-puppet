@@ -16,3 +16,6 @@ These are starter recipes, not automatic animation quality guarantees. Symmetric
 
 ## E24a ready-to-use practice sprite
 Motion Studio > すぐ動かせる猫 loads an original synthetic 16×16 six-part cat with saved links and explicit closed/step/stretch/poke shapes. Each of the eight recipes can be previewed and adopted; select the two distinct feet for walk. This is a teaching example, not a production-quality character. Roles can be edited on existing parts, and the parent tree selects parts without altering poses. The tree limits indentation for narrow screens. Preview and status remain independent of saved output.
+
+## E24b quick preview
+The optional automatic-name button picks the recipe ID, then `-2`, `-3`, etc. if necessary. It never overwrites a clip, changes the manual name input, or saves the candidate. The preview displays its proposed ID; adopting remains explicit. The manual-name path is unchanged. Save committed work as v2 JSON or use the separate workspace slot to resume selection and history. Pending recipe previews are intentionally not persisted.

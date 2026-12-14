@@ -463,6 +463,26 @@ const server=http.createServer((req,res)=>{
    await puppet.locator("#recipe-accept").click();assert.equal(await puppet.locator("#clip").inputValue(),"try-"+kind);
   }
   const e24dl=puppet.waitForEvent("download");await puppet.locator("#save-v2").click();const e24asset=JSON.parse(fs.readFileSync(await (await e24dl).path()));assert.equal(Object.keys(e24asset.clips).length,9);
+  // E24b: quick naming, collision suffix, cancel, and real saved asset round trip.
+  await puppet.locator("#recipe-kind").selectOption("breath");
+  await puppet.locator("#recipe-auto-preview").click();assert.match(await puppet.locator("#recipe-count").textContent(),/^breath \/ /);
+  await puppet.locator("#recipe-accept").click();assert.equal(await puppet.locator("#clip").inputValue(),"breath");
+  await puppet.locator("#recipe-auto-preview").click();assert.match(await puppet.locator("#recipe-count").textContent(),/^breath-2 \/ /);
+  await puppet.locator("#recipe-cancel").click();assert.equal(await puppet.locator("#clip option[value=breath-2]").count(),0);
+  await puppet.locator("#recipe-auto-preview").click();await puppet.locator("#recipe-accept").click();assert.equal(await puppet.locator("#clip").inputValue(),"breath-2");
+  const quickDl=puppet.waitForEvent("download");await puppet.locator("#save-v2").click();
+  const quickBytes=fs.readFileSync(await (await quickDl).path()),quickAsset=JSON.parse(quickBytes);
+  assert.equal(Object.keys(quickAsset.clips).length,11);
+  await puppet.locator("#workspace-save").click();await puppet.getByText(/制作セッションを保存しました/).waitFor();
+  await puppet.reload();await puppet.locator("#workspace-load").click();await puppet.getByText(/制作セッションを復元しました/).waitFor();
+  assert.equal(await puppet.locator("#clip").inputValue(),"breath-2");
+  await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=breath-2]").count(),0);
+  await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#clip option[value=breath-2]").count(),1);
+  await puppet.locator("#asset-file").setInputFiles({name:"practice-reopen.json",mimeType:"application/json",buffer:quickBytes});
+  await puppet.getByText("素材を読み込みました",{exact:true}).waitFor();
+  const reopenDl=puppet.waitForEvent("download");await puppet.locator("#save-v2").click();assert.deepEqual(JSON.parse(fs.readFileSync(await (await reopenDl).path())),quickAsset);
+  await puppet.locator("#workspace-clear").click();
+  console.log("E24b quick recipe names, collision, cancellation, workspace reload/undo/redo and v2 exact roundtrip PASS");
   const e24mobile=await browser.newPage({viewport:{width:320,height:700},hasTouch:true,isMobile:true});
   try{await e24mobile.goto(url+"studio/motion.html");await e24mobile.locator("#practice-cat").click();await e24mobile.getByText("素材を読み込みました",{exact:true}).waitFor();await e24mobile.locator("#jump-rig").click();assert.equal(await e24mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await e24mobile.locator('#rig-tree button[data-part="gaze"]').click();assert.equal(await e24mobile.locator("#pose-layer").inputValue(),"gaze");}finally{await e24mobile.close();}
   assert.deepEqual(puppetErrors,[]);console.log("E24 guided navigation, role update/undo, hierarchy selection, eight recipe adoptions, v2 export and 320px layout PASS");

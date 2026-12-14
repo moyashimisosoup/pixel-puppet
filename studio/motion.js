@@ -95,7 +95,7 @@ $("add-part").onclick=()=>{if(!allowShapeExit())return;const name=$("part-id").v
 function selectLayer(name){if(!allowShapeExit()||!workspaceIdle())return false;clearShape();layerId=name;const l=p.layers.find(l=>l.id===layerId);if(l)anchor=l.anchor.slice();render();return true;}
 $("layer").onchange=$("pose-layer").onchange=e=>{if(!selectLayer(e.target.value))e.target.value=layerId;};
 $("apply-role").onclick=()=>{if(!allowShapeExit()||!workspaceIdle())return;const role=$("edit-role").value.trim();if(commit(q=>L.setRole(q,layerId,role)))msg("役割を更新しました（原画・動作は変更なし）。");};
-for(const [id,target] of [["jump-rig","rig-panel"],["jump-rig-motion","rig-panel"],["jump-recipe","recipe-panel"]])$(id).onclick=()=>{$(target).open=true;};
+for(const [id,target] of [["jump-rig","rig-panel"],["jump-rig-motion","rig-panel"],["jump-recipe","recipe-panel"],["jump-recipe-source","recipe-panel"]])$(id).onclick=()=>{$(target).open=true;};
 $("set-anchor").onclick=()=>commit(q=>{q.layers.find(l=>l.id===layerId).anchor=anchor.slice();return q;});
 function reorder(d){commit(q=>{const i=q.layers.findIndex(l=>l.id===layerId),j=i+d;if(j<0||j>=q.layers.length)return q;[q.layers[i],q.layers[j]]=[q.layers[j],q.layers[i]];return q;});}
 $("layer-back").onclick=()=>reorder(-1);$("layer-front").onclick=()=>reorder(1);
@@ -395,27 +395,32 @@ function renderRecipe(){
 function recipeStatus(){
  const values=Object.values(recipeBindings()),missing=$("recipe-slots").dataset.missing,linked=$("recipe-linked").checked;
  const ready=!missing&&values.every(Boolean)&&new Set(values).size===values.length&&(!linked||p.rigLinks?.length);
- $("recipe-preview-button").disabled=!ready;
+ $("recipe-preview-button").disabled=$("recipe-auto-preview").disabled=!ready;
  $("recipe-info").textContent=missing?"不足: "+missing:linked&&!p.rigLinks?.length?"先に親子関係を設定してください。":!ready?"必要な異なる部位を選択してください。":recipeView?"試写中（作品は未変更）":"部位を確認しました。試写できます。";
 }
 function recipeFrame(){
  stopRecipe();if(!recipeView)return;
  const frame=recipeView.compiled.clips[recipeView.name].frames[recipeIndex],count=recipeView.compiled.clips[recipeView.name].frames.length;
  drawPixels($("recipe-canvas"),frame.pixels,Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height)))));
- $("recipe-count").textContent=(recipeIndex+1)+"/"+count+"コマ / "+frame.ms+"ms";
+ $("recipe-count").textContent=recipeView.name+" / "+(recipeIndex+1)+"/"+count+"コマ / "+frame.ms+"ms";
  $("recipe-prev").disabled=recipeIndex===0;$("recipe-next").disabled=recipeIndex===count-1;
 }
 $("recipe-kind").onchange=()=>{invalidateRecipe();renderRecipe();};
 $("recipe-linked").onchange=()=>{invalidateRecipe();recipeStatus();};
 $("clip-id").addEventListener("input",()=>{invalidateRecipe();recipeStatus();});
-$("recipe-preview-button").onclick=()=>{
+function prepareRecipe(autoName){
  invalidateRecipe();if(!allowShapeExit()||!workspaceIdle())return;
  try{
-  const name=$("clip-id").value.trim(),q=PuppetRig.recipe(p,$("recipe-kind").value,recipeBindings(),name,$("recipe-linked").checked);
+  const kind=$("recipe-kind").value;
+  let name=$("clip-id").value.trim();
+  if(autoName){name=kind;for(let i=2;Object.hasOwn(p.clips,name);i++)name=kind+"-"+i;}
+  const q=PuppetRig.recipe(p,kind,recipeBindings(),name,$("recipe-linked").checked);
   const portable=L.compile(q);recipeView={source:p,asset:q,portable,compiled:E.compile(portable),name};recipeIndex=0;
   $("recipe-preview").hidden=false;recipeFrame();recipeStatus();
  }catch(e){$("recipe-info").textContent="試写拒否: "+e.message;}
-};
+}
+$("recipe-preview-button").onclick=()=>prepareRecipe(false);
+$("recipe-auto-preview").onclick=()=>prepareRecipe(true);
 $("recipe-prev").onclick=()=>{if(recipeView&&recipeIndex>0){recipeIndex--;recipeFrame();}};
 $("recipe-next").onclick=()=>{if(recipeView&&recipeIndex+1<recipeView.compiled.clips[recipeView.name].frames.length){recipeIndex++;recipeFrame();}};
 $("recipe-play").onclick=()=>{if(!recipeView||!proposalReady())return;stopRecipe();recipePlayer=Puppet.create(recipeView.portable);recipePlayer.mount($("recipe-canvas"),{scale:Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height))))}).play(recipeView.name);};
