@@ -36,7 +36,7 @@ function listen(handlers={}){
   }else if(m.type==="ack"&&sent&&q&&m.raw===q.requestId){status("verified");}
  }
  root.addEventListener("message",receive);peer.postMessage(msg(nonce,"ready",null),origin);
- return Object.freeze({origin,dispose,matches(request){return live&&q&&JSON.stringify(q)===JSON.stringify(request);},async send(result){if(!live||!q||sent)fail("no active request or already sent");const raw=JSON.stringify(result);await B.verifyResult(q,raw);if(!live||sent||peer.closed)fail("caller unavailable; use result file");peer.postMessage(msg(nonce,"result",raw),origin);sent=true;status("result-sent");}});
+ return Object.freeze({origin,dispose,matches(request){return live&&q&&JSON.stringify(q)===JSON.stringify(request);},async send(result,stillApproved){if(typeof stillApproved!=="function"||!stillApproved())fail("approval changed");if(!live||!q||sent)fail("no active request or already sent");const raw=JSON.stringify(result);await B.verifyResult(q,raw);if(!stillApproved())fail("approval changed");if(!live||sent||peer.closed)fail("caller unavailable; use result file");peer.postMessage(msg(nonce,"result",raw),origin);sent=true;status("result-sent");}});
 }
 root.PuppetImageLink=Object.freeze({connect,listen});
 })(globalThis);
