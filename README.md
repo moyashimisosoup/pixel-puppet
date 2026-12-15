@@ -114,3 +114,5 @@ E28b: [制作依頼CLI](docs/REQUEST_CLI.md)。担当AIが依頼JSONを発行し
 E29a: [評価納品台帳](docs/DELIVERY_CATALOG.md)。選択済み納品物を素材ID・版番号で登録し、固定版を検証・再出力。既存の制作ライブラリとは別のローカル台帳。
 
 E30a: [変身工房](studio/style.html) ([仕様](docs/STYLE_CONVERSION.md))。原画と別姿を6つのドット絵スタイルで比較し、同じパレットの候補を選択、PNG/JSON出力・Motion Studioへ渡す。
+
+E30b: 細線優先2候補と任意の単色背景透過を追加。元の候補を残して比較できる。自動部位認識は未実装。

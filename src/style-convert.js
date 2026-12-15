@@ -7,6 +7,8 @@ const profiles=Object.freeze([
  {id:"classic",label:"レトロ 32px・8色",size:32,colors:8,mode:"area"},
  {id:"tiny",label:"ミニ 16px・4色",size:16,colors:4,mode:"area"},
  {id:"sharp",label:"くっきり 32px・8色",size:32,colors:8,mode:"nearest"},
+ {id:"detail",label:"細線優先 64px・15色",size:64,colors:15,mode:"detail"},
+ {id:"detail-small",label:"細線優先 32px・12色",size:32,colors:12,mode:"detail"},
  {id:"handheld",label:"携帯ゲーム風 32px・4色",size:32,colors:4,mode:"area",tones:["#233c31ff","#526f43ff","#91a960ff","#d9e7a8ff"]},
  {id:"mono",label:"白黒 32px・2色",size:32,colors:2,mode:"area",tones:["#242424ff","#f8f6f0ff"]}
 ].map(x=>Object.freeze({...x,...(x.tones?{tones:Object.freeze(x.tones)}:{})})));
@@ -62,12 +64,34 @@ function audit(p){
  }
  return {opaque,coverage:opaque/b.length,bounds:opaque?[x0,y0,x1,y1]:null,components:sizes.length,isolated,usedColors:new Set(b.filter(Boolean)).size,largestComponent:sizes.length?Math.max(...sizes):0};
 }
+// Explicit flat-background removal. Boundary-connected pixels only; no automatic segmentation.
+function removeMatte(source,tolerance=24){
+ const {width:w,height:h,rgba}=source||{};
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>MAX||h>MAX||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==w*h*4||!Number.isInteger(tolerance)||tolerance<0||tolerance>64)fail("invalid matte source or tolerance");
+ const out=new Uint8ClampedArray(rgba),corners=[0,w-1,(h-1)*w,h*w-1];
+ if(corners.every(i=>rgba[i*4+3]===0))return {width:w,height:h,rgba:out,removed:0};
+ if(corners.some(i=>rgba[i*4+3]!==255))fail("matte requires four opaque matching corners or four transparent corners");
+ const ref=Array.from({length:3},(_,k)=>Math.round(corners.reduce((s,i)=>s+rgba[i*4+k],0)/4));
+ const match=i=>rgba[i*4+3]===0||rgba[i*4+3]===255&&ref.every((v,k)=>Math.abs(v-rgba[i*4+k])<=tolerance);
+ if(!corners.every(match))fail("corner colors differ; use manual background editing");
+ const seen=new Uint8Array(w*h),queue=new Uint32Array(w*h);let a=0,z=0,removed=0;
+ const push=i=>{if(!seen[i]&&match(i)){seen[i]=1;queue[z++]=i;}};
+ for(let x=0;x<w;x++){push(x);push((h-1)*w+x);}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1);}
+ while(a<z){const i=queue[a++],x=i%w,y=Math.floor(i/w);if(out[i*4+3]){out.fill(0,i*4,i*4+4);removed++;}if(x)push(i-1);if(x<w-1)push(i+1);if(y)push(i-w);if(y<h-1)push(i+w);}
+ if(!out.some((v,i)=>i%4===3&&v>0))fail("matte removal would erase the entire image");
+ return {width:w,height:h,rgba:out,removed};
+}
 function candidate(sources,id,threshold=128){
  const profile=profiles.find(p=>p.id===id);if(!profile)fail("unknown style");
  const images=X.convertGroup(sources,profile.size,profile.size,profile.tones?15:profile.colors,{mode:profile.mode,threshold});
  const assets=images.map(i=>asset(profile.tones?tone(i,profile.tones):i,profile.size));
  return {id,assets,metrics:assets.map(audit)};
 }
-function compare(sources,threshold=128){return profiles.map(p=>{try{return candidate(sources,p.id,threshold);}catch(e){return {id:p.id,error:e.message};}});}
-return Object.freeze({list,inspectWebP,decode,candidate,compare,audit});
+function compare(sources,threshold=128,options={}){
+ let inputs;
+ try{inputs=options.matte?sources.map(s=>removeMatte(s,options.tolerance??24)):sources;}
+ catch(e){return profiles.map(p=>({id:p.id,error:e.message}));}
+ return profiles.map(p=>{try{return candidate(inputs,p.id,threshold);}catch(e){return {id:p.id,error:e.message};}});
+}
+return Object.freeze({list,inspectWebP,decode,candidate,compare,audit,removeMatte});
 });
