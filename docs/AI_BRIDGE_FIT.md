@@ -25,3 +25,6 @@ Static image request/result file exchange and isolated proposal preview/explicit
 
 ## E27a animated creation boundary
 Separate animated request/result codec uses existing compiler and runtime, validated exact clips, explicit preview/approval/return and file/popup transport. See ANIMATION_REQUEST.md. No shared adapter or external AI, storage or deployment.
+
+## E28b offline request CLI
+Existing request codecs reused for explicit local issue/generate/project/proposal/PNG/verify/select. Candidate and selected-for-evaluation folders distinguished; hash confirmation does not authenticate a person or grant rights. No remote AI tool registration or automated GitHub writes. See REQUEST_CLI.md.
