@@ -544,6 +544,21 @@ const server=http.createServer((req,res)=>{
    await pop.close();
   }finally{await direct.close();}
   console.log("E25b cross-origin popup, explicit return, bound result and caller acknowledgement PASS");
+  const rasterPage=await browser.newPage({acceptDownloads:true,viewport:{width:390,height:800}});
+  try{
+   await rasterPage.goto(url+"studio/image-request.html");
+   const B=require("../src/image-request.js"),q=B.makeRequest({requestId:"raster-12345",caller:"test-app",width:16,height:16,maxColors:3,kind:"custom",brief:"synthetic gradient"});
+   await rasterPage.locator("#request-raw").fill(JSON.stringify(q));await rasterPage.locator("#read-request").click();
+   await rasterPage.locator("#raster-prompt").click();assert.match(await rasterPage.locator("#prompt").inputValue(),/16 × 16/);
+   const bytes=await rasterPage.evaluate(async()=>{const c=document.createElement("canvas");c.width=256;c.height=128;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,256,128);g.addColorStop(0,"#f00");g.addColorStop(1,"#00f");x.fillStyle=g;x.fillRect(0,0,256,128);return [...new Uint8Array(await (await new Promise(r=>c.toBlob(r,"image/png"))).arrayBuffer())];});
+   await rasterPage.locator("#raster-file").setInputFiles({name:"gradient.png",mimeType:"image/png",buffer:Buffer.from(bytes)});
+   await rasterPage.getByText("PNGを読み込みました。変換方法を選んでください。").waitFor();await rasterPage.locator("#raster-prepare").click();await rasterPage.getByText("試写できます。まだ返却されていません。").waitFor();
+   await rasterPage.locator("#accept").click();assert.equal(await rasterPage.locator("#save-result").isEnabled(),true);
+   await rasterPage.locator("#raster-mode").selectOption("area");assert.equal(await rasterPage.locator("#save-result").isEnabled(),false);
+   await rasterPage.locator("#raster-prepare").click();await rasterPage.locator("#accept").click();const dl=rasterPage.waitForEvent("download");await rasterPage.locator("#save-result").click();
+   const result=await B.verifyResult(q,fs.readFileSync(await (await dl).path(),"utf8"));assert.equal(result.width,16);assert.equal(result.height,16);assert.ok(result.palette.length<=4);assert.equal(result.rows[0],"0".repeat(16));assert.equal(result.rows[15],"0".repeat(16));
+  }finally{await rasterPage.close();}
+  console.log("E26a local 256px PNG conversion, color limit, aspect padding, approval invalidation and verified return PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");

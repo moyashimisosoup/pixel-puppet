@@ -94,3 +94,5 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 [依頼元アプリの例](examples/image-request.html) で依頼JSONを発行 → [画像制作依頼](studio/image-request.html) に取込 → 内蔵ひな形または手動AI提案を試写 → 承認 → 結果JSON/PNG/素材JSONを保存 → 依頼元で照合。外部AIへの自動接続なし。[連携契約](docs/IMAGE_REQUEST.md)。
 
 E25b: 「Pixel Puppetへ直接依頼」で別ウィンドウへ依頼を渡し、承認・返却後に依頼元で照合する。対応ブラウザ・信頼済みアプリ間のみ。ファイル経由も維持。
+
+E26a: 画像生成AI用依頼文を作成し、生成されたPNGまたは手持ちPNGを取り込む。依頼寸法・色数に減色変換し試写して返却。透過しきい値・最近傍/面積平均を選べる。AI自動接続なし。

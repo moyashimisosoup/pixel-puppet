@@ -47,3 +47,5 @@
 - E25a: local static image request/result file exchange, deterministic spark/heart presets, manual AI indexed-image proposal, exact preview and approval, PNG/v1 export, independent caller demo. No external AI or RPC. Next: actual consumer adoption, richer generation and optional approved transport.
 
 - E25b: optional direct window request/result transport using exact origins, opener/window identity and random nonce; explicit return and receipt of verified result; cross-origin browser test; file fallback. Actual app adoption, autonomous AI provider and public deployment remain separate.
+
+- E26a: raster-oriented AI prompt and local PNG-to-indexed conversion, bounded decode, contain, nearest/area, alpha threshold, weighted palette reduction, same request/approval/return contract. Strict importer unchanged. Next: candidate comparison, richer generation and animated delivery.
