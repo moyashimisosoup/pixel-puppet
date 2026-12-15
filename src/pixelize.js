@@ -38,7 +38,7 @@ async function decode(file){
 function sampleRaster(source,width,height,maxColors,options={}){
  const {width:sw,height:sh,rgba}=source||{},mode=options.mode??"nearest",threshold=options.threshold??128;
  if(!int(sw,1,MAX)||!int(sh,1,MAX)||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==sw*sh*4)fail("invalid source raster");
- if(!int(width,1,128)||!int(height,1,128)||!int(maxColors,1,15)||!["nearest","area"].includes(mode)||!int(threshold,1,255))fail("invalid conversion options");
+ if(!int(width,1,128)||!int(height,1,128)||!int(maxColors,1,15)||!["nearest","area","detail"].includes(mode)||!int(threshold,1,255))fail("invalid conversion options");
  // Aspect ratio retained, centered with transparent padding; no cropping.
  const scale=Math.min(width/sw,height/sh),dw=Math.max(1,Math.min(width,Math.round(sw*scale))),dh=Math.max(1,Math.min(height,Math.round(sh*scale))),ox=Math.floor((width-dw)/2),oy=Math.floor((height-dh)/2);
  const pixels=new Int32Array(width*height).fill(-1),hist=new Map();
@@ -49,15 +49,27 @@ function sampleRaster(source,width,height,maxColors,options={}){
   }
   const x0=x*sw/dw,x1=(x+1)*sw/dw,y0=y*sh/dh,y1=(y+1)*sh/dh;
   let weight=0,a=0,r=0,g=0,b=0;
+  const bins=mode==="detail"?Array.from({length:32},()=>[0,0,0,0]):null;
   for(let sy=Math.floor(y0);sy<Math.min(sh,Math.ceil(y1));sy++)for(let sx=Math.floor(x0);sx<Math.min(sw,Math.ceil(x1));sx++){
    const w=(Math.min(x1,sx+1)-Math.max(x0,sx))*(Math.min(y1,sy+1)-Math.max(y0,sy)),i=(sy*sw+sx)*4,aw=w*rgba[i+3];
    weight+=w;a+=aw;r+=aw*rgba[i];g+=aw*rgba[i+1];b+=aw*rgba[i+2];
+   if(bins&&aw>0){const l=.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2],bin=bins[Math.min(31,Math.floor(l/8))];bin[0]+=aw;bin[1]+=aw*rgba[i];bin[2]+=aw*rgba[i+1];bin[3]+=aw*rgba[i+2];}
   }
-  return a>0&&a/weight>=threshold?[Math.round(r/a),Math.round(g/a),Math.round(b/a)]:null;
+  if(!(a>0&&a/weight>=threshold))return null;
+  const average=[Math.round(r/a),Math.round(g/a),Math.round(b/a)];
+  if(bins){
+   // Preserve thin dark details only when they have measurable area support.
+   // Use the darkest fifth of the alpha-weighted area, not a single minimum pixel.
+   let n=0,rr=0,gg=0,bb=0;const target=a*.20;
+   for(const [w,cr,cg,cb] of bins){if(!w)continue;const take=Math.min(w,target-n);if(take<=0)break;const f=take/w;n+=take;rr+=cr*f;gg+=cg*f;bb+=cb*f;}
+   const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],dark=n?[Math.round(rr/n),Math.round(gg/n),Math.round(bb/n)]:average;
+   if(lum(average)-lum(dark)>=14)return [...dark,1];
+  }
+  return average;
  }
  for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
   const c=sample(x,y);if(!c)continue;
-  const k=(c[0]<<16)|(c[1]<<8)|c[2];pixels[(oy+y)*width+ox+x]=k;hist.set(k,(hist.get(k)||0)+1);
+  const k=(c[0]<<16)|(c[1]<<8)|c[2];pixels[(oy+y)*width+ox+x]=k;hist.set(k,(hist.get(k)||0)+(c[3]?4:1));
  }
  return {pixels,hist};
 }

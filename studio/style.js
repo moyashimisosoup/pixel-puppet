@@ -11,8 +11,9 @@ for(const [i,id] of ["front","rear"].entries())$(id).onchange=async()=>{
  catch(e){if(n===loads[i]){$("info-"+id).textContent="";status("読込拒否: "+e.message);}}
 };
 $("clear").onclick=()=>{loads=loads.map(n=>n+1);sources=[null,null];for(const id of ["front","rear"]){$("source-"+id).hidden=true;$("info-"+id).textContent="";}reset();status("原画を解除しました。");};
-$("alpha").onchange=()=>{reset();status("透過条件を変更しました。再生成してください。");};
-$("compare").onclick=()=>{if(!sources[0])return;reset();candidates=S.compare(sources.filter(Boolean),Number($("alpha").value));render();status("比較候補を生成しました。");};
+$("alpha").onchange=$("tolerance").onchange=()=>{reset();status("透過条件を変更しました。再生成してください。");};
+$("matte").onchange=()=>{$("tolerance").disabled=!$("matte").checked;reset();status("背景処理を変更しました。再生成してください。");};
+$("compare").onclick=()=>{if(!sources[0])return;reset();candidates=S.compare(sources.filter(Boolean),Number($("alpha").value),{matte:$("matte").checked,tolerance:Number($("tolerance").value)});render();status("比較候補を生成しました。");};
 function choose(c){selected=c;$("chosen").hidden=false;$("chosen-info").textContent=S.list().find(p=>p.id===c.id).label;$("pose").replaceChildren();c.assets.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=i?"別の姿":"原画の姿";$("pose").append(o);});document.querySelectorAll(".card").forEach(el=>el.dataset.selected=String(el.dataset.id===c.id));status("候補を選択しました。未納品です。");}
 function render(){
  const host=$("candidates");host.replaceChildren();host.dataset.dark=String($("dark").checked);

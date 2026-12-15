@@ -65,3 +65,5 @@
 - E29a: local selected-delivery catalog with explicit asset ID/revision, source reference and bundle hash, verification and exact export, no overwrite or implicit latest. Rights pending; separate from browser authoring library. Next: visual review and cross-app workflow enhancements.
 
 - E30a: original-preserving PNG/static WebP style comparison, paired-pose common palette, 6 presets, native/dark preview and structural audit, new-asset export and Motion Studio handoff; actual pinned APP-041 front/rear CI. Next: part-mask and movement transfer, visual refinement.
+
+- E30b: opt-in dark-detail resampling and explicit boundary matte removal, visual comparison and actual cat shared-palette transparent candidate handoff into Motion Studio. Next: explicit part-mask transfer and rigged motion; visual approval separate.
