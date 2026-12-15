@@ -565,6 +565,30 @@ const server=http.createServer((req,res)=>{
    await rasterPage.locator("#stamp-kind").selectOption("butterfly");assert.equal(await rasterPage.locator("#save-result").isEnabled(),false);await rasterPage.locator("#stamp-preview").click();await rasterPage.getByText("試写できます。まだ返却されていません。").waitFor();await rasterPage.locator("#accept").click();const sd=rasterPage.waitForEvent("download");await rasterPage.locator("#save-result").click();const stamp=await B.verifyResult(q,fs.readFileSync(await (await sd).path(),"utf8"));assert.deepEqual({palette:stamp.palette,rows:stamp.rows},require("../src/image-stamps.js").create("butterfly",16,16,3));
   }finally{await rasterPage.close();}
   console.log("E26a/b local 256px PNG conversion, color limit, aspect padding, exact side-by-side selection, approval invalidation and verified return PASS");
+  // E27a actual direct animated delivery across independent origins plus file and v2 import.
+  const ac=await browser.newPage({acceptDownloads:true});
+  try{
+   await ac.goto(url+"examples/animation-request.html");
+   const other=new URL(url+"studio/animation-request.html");other.hostname="localhost";
+   await ac.evaluate(href=>{const A=PuppetAnimationRequest;window.animResult=null;const q=A.makeRequest({requestId:crypto.randomUUID(),caller:"game-test",width:16,height:16,maxColors:4,brief:"butterfly",motions:[{name:"flutter",loop:true},{name:"hover",loop:true}]});document.getElementById("direct").onclick=()=>PuppetImageLink.connect(q,href,{onResult(p){window.animResult=p;},onStatus(s){window.animStatus=s;}},A);},other.href);
+   const pp=ac.waitForEvent("popup");await ac.locator("#direct").click();const ap=await pp;
+   await ap.getByText("依頼を確認しました",{exact:true}).waitFor();await ap.locator("#template").selectOption("butterfly");await ap.locator("#generate").click();await ap.getByText("試写できます。まだ返却されていません。").waitFor();
+   assert.equal(await ap.locator("#return-direct").isEnabled(),false);const pixels=()=>ap.locator("#preview").evaluate(c=>[...c.getContext("2d").getImageData(0,0,c.width,c.height).data]);const initial=await pixels();await ap.locator("#next").click();assert.notDeepEqual(await pixels(),initial);
+   await ap.locator("#accept").click();const gifDl=ap.waitForEvent("download");await ap.locator("#save-gif").click();assert.equal(fs.readFileSync(await (await gifDl).path()).subarray(0,6).toString(),"GIF89a");
+   await ap.locator("#return-direct").click();await ac.waitForFunction(()=>window.animStatus==="verified"&&window.animResult);await ap.getByText("依頼元で結果の照合が完了しました。").waitFor();
+   const received=await ac.evaluate(()=>window.animResult);assert.deepEqual(Object.keys(received.clips),["flutter","hover"]);assert.ok(core.compile(received).clips.flutter.frames.length>1);await ap.close();
+   // Real caller UI file exchange, import v2 from existing rig engine, then verify Runtime playback.
+   await ac.reload();await ac.locator("#kind").selectOption("cat");const rq=ac.waitForEvent("download");await ac.locator("#file").click();const req=fs.readFileSync(await (await rq).path()),request=JSON.parse(req);
+   const creator=await browser.newPage({acceptDownloads:true});try{
+    await creator.goto(url+"studio/animation-request.html");await creator.locator("#request-file").setInputFiles({name:"request.json",mimeType:"application/json",buffer:req});await creator.getByText("依頼を確認しました",{exact:true}).waitFor();
+    const L=require("../src/layers.js"),R=require("../src/rig.js");let p=R.practice();p=R.recipe(p,"sleep",{eyes:"gaze"},"sleep",true);p=R.recipe(p,"wake",{eyes:"gaze"},"wake",true);p=R.recipe(p,"walk",{left:"paw-a",right:"paw-b"},"walk",true);
+    await creator.locator("#asset-file").setInputFiles({name:"motion-v2.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(await L.seal(p)))});await creator.getByText("試写できます。まだ返却されていません。").waitFor();await creator.locator("#accept").click();
+    const dl=creator.waitForEvent("download");await creator.locator("#save-result").click();const result=fs.readFileSync(await (await dl).path());await ac.locator("#result").setInputFiles({name:"animation.json",mimeType:"application/json",buffer:result});await ac.getByText("動作セットを照合しました。受取成功").waitFor();
+    await ac.locator("#clip").selectOption("walk");await ac.locator("#play").click();assert.equal(await ac.locator("#preview").isVisible(),true);
+    const A=require("../src/animation-request.js");const delivered=await A.verifyResult(request,result.toString());assert.deepEqual(core.compile(delivered).clips.walk,core.compile(L.compile(p)).clips.walk);
+   }finally{await creator.close();}
+  }finally{await ac.close();}
+  console.log("E27a cross-origin animation request, native GIF, v2 import, verified multi-clip delivery and caller Runtime PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");

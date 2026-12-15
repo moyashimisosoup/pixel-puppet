@@ -53,3 +53,5 @@
 - E26b: side-by-side PNG conversion candidates, exact selected output to pending preview, independent validation and no auto approval. Next: additional local icon generators and animated request contract.
 
 - E26c: nine original local icon stamps adapted to requested size and palette; explicit choice for custom request, same bound preview/approval/result. Next: animated request contract and consumer pilot.
+
+- E27a: animated request/result codec, canonical v1 delivery from v2, requested clip and loop validation, built-in cat and icon motion, frame preview/GIF, optional direct transport codec, independent caller Runtime. Next: request-aware editing roundtrip and actual consumer evaluation.

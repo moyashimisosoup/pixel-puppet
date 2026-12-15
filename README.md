@@ -100,3 +100,6 @@ E26a: 画像生成AI用依頼文を作成し、生成されたPNGまたは手持
 E26b: 同じPNGから2種類の変換を並べ、見た目で選んで試写・承認できる。
 
 E26c: 任意画像の依頼で猫・ねずみ・蝶・葉・毛糸玉・魚・蛾・羽・月の内蔵素材を選択し、指定寸法/色数で試写。外部AI不要のひな形生成。
+
+## E27a 動作制作依頼（評価）
+[動作依頼元の例](examples/animation-request.html) → [動作制作依頼](studio/animation-request.html) → 内蔵動作またはMotion Studio保存素材を試写 → 承認・返却 → 依頼元Runtime再生。[契約](docs/ANIMATION_REQUEST.md)。
