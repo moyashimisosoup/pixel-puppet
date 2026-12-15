@@ -66,3 +66,11 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/something-cat-pilot.cjs .something-cat-check
+        env:
+          PIXEL_PILOT_EVIDENCE: ${{ runner.temp }}/pixel-pilot-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-cat-evaluation-sample
+          path: ${{ runner.temp }}/pixel-pilot-evidence
+          retention-days: 1
+          if-no-files-found: error
