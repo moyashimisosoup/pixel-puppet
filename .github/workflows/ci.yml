@@ -66,3 +66,13 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/something-cat-pilot.cjs .something-cat-check
+      - run: node tests/cat-style-pilot.cjs .something-cat-check
+        env:
+          PIXEL_STYLE_EVIDENCE: ${{ runner.temp }}/pixel-style-evidence
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: cat-style-evaluation
+          path: ${{ runner.temp }}/pixel-style-evidence
+          retention-days: 1
+          if-no-files-found: error

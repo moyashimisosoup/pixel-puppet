@@ -63,3 +63,5 @@
 - E28b: offline developer/AI request CLI, explicit template or source/proposal/PNG, verified candidate bundle, separate hash-confirmed evaluation selection, no remote writes. Next: immutable evaluation asset catalog and delivery lifecycle.
 
 - E29a: local selected-delivery catalog with explicit asset ID/revision, source reference and bundle hash, verification and exact export, no overwrite or implicit latest. Rights pending; separate from browser authoring library. Next: visual review and cross-app workflow enhancements.
+
+- E30a: original-preserving PNG/static WebP style comparison, paired-pose common palette, 6 presets, native/dark preview and structural audit, new-asset export and Motion Studio handoff; actual pinned APP-041 front/rear CI. Next: part-mask and movement transfer, visual refinement.

@@ -35,7 +35,7 @@ async function decode(file){
   return {width,height,rgba:ctx.getImageData(0,0,width,height).data};
  }finally{bitmap.close();}
 }
-function convert(source,width,height,maxColors,options={}){
+function sampleRaster(source,width,height,maxColors,options={}){
  const {width:sw,height:sh,rgba}=source||{},mode=options.mode??"nearest",threshold=options.threshold??128;
  if(!int(sw,1,MAX)||!int(sh,1,MAX)||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==sw*sh*4)fail("invalid source raster");
  if(!int(width,1,128)||!int(height,1,128)||!int(maxColors,1,15)||!["nearest","area"].includes(mode)||!int(threshold,1,255))fail("invalid conversion options");
@@ -59,6 +59,10 @@ function convert(source,width,height,maxColors,options={}){
   const c=sample(x,y);if(!c)continue;
   const k=(c[0]<<16)|(c[1]<<8)|c[2];pixels[(oy+y)*width+ox+x]=k;hist.set(k,(hist.get(k)||0)+1);
  }
+ return {pixels,hist};
+}
+function quantize(samples,width,height,maxColors){
+ const hist=new Map();for(const s of samples)for(const [k,n] of s.hist)hist.set(k,(hist.get(k)||0)+n);
  if(!hist.size)fail("conversion produced an empty image; lower alpha threshold or choose another source");
  const colors=[...hist].map(([k,n])=>({k,n,r:k>>16,g:k>>8&255,b:k&255})).sort((a,b)=>a.k-b.k);
  // Weighted median-cut: retain exact colors when already within budget.
@@ -80,8 +84,14 @@ function convert(source,width,height,maxColors,options={}){
  const palette=["#00000000",...centers.map(c=>"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("")+"ff")];
  const lookup=new Map();
  for(const p of colors){let j=0,best=Infinity;centers.forEach((c,i)=>{const dist=(p.r-c[0])**2+(p.g-c[1])**2+(p.b-c[2])**2;if(dist<best){best=dist;j=i;}});lookup.set(p.k,j+1);}
- const rows=Array.from({length:height},(_,y)=>Array.from(pixels.subarray(y*width,(y+1)*width),v=>v<0?"0":lookup.get(v).toString(16)).join(""));
- return {palette,rows};
+ return samples.map(({pixels})=>({palette:palette.slice(),rows:Array.from({length:height},(_,y)=>Array.from(pixels.subarray(y*width,(y+1)*width),v=>v<0?"0":lookup.get(v).toString(16)).join(""))}));
 }
-return Object.freeze({inspect,decode,convert});
+function convert(source,width,height,maxColors,options={}){return quantize([sampleRaster(source,width,height,maxColors,options)],width,height,maxColors)[0];}
+function convertGroup(sources,width,height,maxColors,options={}){
+ if(!Array.isArray(sources)||sources.length<1||sources.length>2)fail("one or two source rasters required");
+ const samples=sources.map(s=>sampleRaster(s,width,height,maxColors,options));
+ if(samples.some(s=>!s.hist.size))fail("one pose became empty");
+ return quantize(samples,width,height,maxColors);
+}
+return Object.freeze({inspect,decode,convert,convertGroup});
 });
