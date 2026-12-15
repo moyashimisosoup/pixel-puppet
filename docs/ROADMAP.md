@@ -51,3 +51,5 @@
 - E26a: raster-oriented AI prompt and local PNG-to-indexed conversion, bounded decode, contain, nearest/area, alpha threshold, weighted palette reduction, same request/approval/return contract. Strict importer unchanged. Next: candidate comparison, richer generation and animated delivery.
 
 - E26b: side-by-side PNG conversion candidates, exact selected output to pending preview, independent validation and no auto approval. Next: additional local icon generators and animated request contract.
+
+- E26c: nine original local icon stamps adapted to requested size and palette; explicit choice for custom request, same bound preview/approval/result. Next: animated request contract and consumer pilot.

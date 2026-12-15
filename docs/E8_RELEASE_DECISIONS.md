@@ -37,3 +37,6 @@ Internal rehearsal allowlist adds src/image-request.js, src/image-link.js, studi
 
 ## E26a delta
 Add src/pixelize.js to internal rehearsal allowlist (35 payload paths). Browser-native PNG decode of user-selected bounded files only; no new third-party code or service. Publication rights/approval unchanged.
+
+## E26c delta
+Add src/image-stamps.js to internal rehearsal allowlist (36 payload paths). Original synthetic 12px icon patterns; separately review asset display and redistribution scope before publication. No license granted.
