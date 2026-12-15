@@ -3,8 +3,8 @@
 const fs=require("node:fs"),path=require("node:path"),cp=require("node:child_process"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,"..");
 const files=Object.freeze([
- "index.html","src/core.js","src/runtime.js","src/demo.js","src/png.js","src/draft.js","src/layers.js","src/checkpoint.js","src/shape-draft.js","src/gif.js","src/proposal.js","src/rig.js","src/pixel-ui.js","src/pixel-ui.css",
- "studio/index.html","studio/studio.css","studio/studio.js","studio/motion.html","studio/motion.js",
+ "index.html","src/core.js","src/runtime.js","src/demo.js","src/png.js","src/draft.js","src/layers.js","src/checkpoint.js","src/shape-draft.js","src/gif.js","src/proposal.js","src/rig.js","src/image-request.js","src/pixel-ui.js","src/pixel-ui.css",
+ "studio/index.html","studio/studio.css","studio/studio.js","studio/motion.html","studio/motion.js","studio/image-request.html","studio/image-request.js","examples/image-request.html",
  "examples/c08.json","examples/runtime.html","examples/import.html","examples/ui-kit.html","examples/ui-kit.js",
  "library/index.html","library/library.js","library/catalog.json","library/spark.puppet.json","library/heart.puppet.json","library/chest.puppet.json"
 ]);
