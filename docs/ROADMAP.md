@@ -57,3 +57,5 @@
 - E27a: animated request/result codec, canonical v1 delivery from v2, requested clip and loop validation, built-in cat and icon motion, frame preview/GIF, optional direct transport codec, independent caller Runtime. Next: request-aware editing roundtrip and actual consumer evaluation.
 
 - E27b: request-aware Motion Studio, required clip checklist, fill requested names/recipe, explicit return into creator preview, separate final approval and actual three-window user workflow. Next: animation consumer pilot and authoring refinements.
+
+- E28a: fixed APP-041 real environment UI isolated consumer pilot (test-only request controls, approved butterfly animation, original SVG fallback, disposal and reduced motion). No APP-041 source or Pages changes. Next: visual review and separate consumer adoption.
