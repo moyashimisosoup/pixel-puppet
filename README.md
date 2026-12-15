@@ -112,3 +112,5 @@ E27b: 制作依頼をMotion Studioへ渡し、必要動作の一覧を見なが�
 E28b: [制作依頼CLI](docs/REQUEST_CLI.md)。担当AIが依頼JSONを発行し、候補生成・PNG/GIF試写・ハッシュ検証・明示選択した評価納品フォルダを作成できる。既存ブラウザ経路を維持。
 
 E29a: [評価納品台帳](docs/DELIVERY_CATALOG.md)。選択済み納品物を素材ID・版番号で登録し、固定版を検証・再出力。既存の制作ライブラリとは別のローカル台帳。
+
+E30a: [変身工房](studio/style.html) ([仕様](docs/STYLE_CONVERSION.md))。原画と別姿を6つのドット絵スタイルで比較し、同じパレットの候補を選択、PNG/JSON出力・Motion Studioへ渡す。

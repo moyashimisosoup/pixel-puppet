@@ -43,3 +43,6 @@ Add src/image-stamps.js to internal rehearsal allowlist (36 payload paths). Orig
 
 ## E27a delta
 Add src/animation-request.js, src/animation-stamps.js, studio/animation-request.html, studio/animation-request.js, examples/animation-request.html to internal rehearsal allowlist (41 payload paths). No deployment/rights grant.
+
+## E30a delta
+Add src/style-convert.js, studio/style.html and studio/style.js to the internal rehearsal allowlist (44 payload paths). Cat pose files are not bundled. No rights or deployment grant.
