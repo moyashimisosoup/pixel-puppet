@@ -40,3 +40,6 @@ Add src/pixelize.js to internal rehearsal allowlist (35 payload paths). Browser-
 
 ## E26c delta
 Add src/image-stamps.js to internal rehearsal allowlist (36 payload paths). Original synthetic 12px icon patterns; separately review asset display and redistribution scope before publication. No license granted.
+
+## E27a delta
+Add src/animation-request.js, src/animation-stamps.js, studio/animation-request.html, studio/animation-request.js, examples/animation-request.html to internal rehearsal allowlist (41 payload paths). No deployment/rights grant.

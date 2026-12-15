@@ -22,3 +22,6 @@ Local propose-motion only is implemented as an evaluation candidate. See LOCAL_M
 
 ## E25a local create-new evaluation
 Static image request/result file exchange and isolated proposal preview/explicit acceptance implemented in IMAGE_REQUEST.md. Reuses Core compile; separate caller example validates request/output hashes. No shared adapter import, external API, authentication, persistence or live RPC. Manual AI prompt is opt-in copy; built-in presets are deterministic, not AI. Actual app adoption and public deployment remain separate.
+
+## E27a animated creation boundary
+Separate animated request/result codec uses existing compiler and runtime, validated exact clips, explicit preview/approval/return and file/popup transport. See ANIMATION_REQUEST.md. No shared adapter or external AI, storage or deployment.
