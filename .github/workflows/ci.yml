@@ -44,3 +44,25 @@ jobs:
           path: .consumer-check
           persist-credentials: false
       - run: node tools/check-shortcut-cat.cjs .consumer-check
+  something-cat-pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: moyashimisosoup/something-cat
+          ref: 9befa860e0c4f263a666fcf82291a66e950f6206
+          path: .something-cat-check
+          persist-credentials: false
+      - run: npm --prefix .something-cat-check/evaluation/motion-lab install --ignore-scripts --no-audit --no-fund --omit=dev
+      - run: bash scripts/stage-site.sh
+        working-directory: .something-cat-check
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/something-cat-pilot.cjs .something-cat-check
