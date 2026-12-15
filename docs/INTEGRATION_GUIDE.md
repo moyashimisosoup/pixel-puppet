@@ -11,3 +11,6 @@ Creates only a new directory: core.js, runtime.js, synthetic spark asset, standa
 
 ## E18a consumer adoption checklist (no consumer repository changes)
 The existing isolated package and runtime-pack verification are the supported evaluation entrypoints. Pin reviewed source commit and verify manifest hashes; include only approved assets and core.js/runtime.js, not GIF/AI/Studio authoring modules. Keep current consumer fallback. For APP-032 use SHORTCUT_CAT_PILOT.md and E8_RELEASE_DECISIONS.md; for other consumers, use synthetic assets first, compare exact frames and duration, then lifecycle/mount/destroy, live reduced-motion, repeated UI replacement, 390px keyboard/touch and cache/rollback. The consumer owner separately approves actual writes and rights; no production consumer change is implied. E18b editor/engine trial procedure: OSS_EVALUATION.md.
+
+## E28b request-driven evaluation delivery
+Use REQUEST_CLI.md to generate/verify an evaluation bundle and explicitly select the exact output hash. Consumer receives only reviewed asset/preview and fixed revision, not entire authoring engine. Selection is not production adoption or rights approval. Existing runtime package remains independent.
