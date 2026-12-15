@@ -528,6 +528,22 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(errs,[]);
   }finally{await caller.close();await creator.close();}
   console.log("E25a independent caller/creator file exchange, approval gate, native PNG pixel equality and verified return PASS");
+  // E25b actual popup exchange across two different origins; use loopback hostname as second origin.
+  const direct=await browser.newPage({viewport:{width:900,height:800}});
+  try{
+   await direct.goto(url+"examples/image-request.html");
+   const other=new URL(url+"studio/image-request.html");other.hostname="localhost";
+   await direct.evaluate(href=>{window.directResult=null;const q=PuppetImageRequest.makeRequest({requestId:crypto.randomUUID(),caller:"test-app",width:16,height:16,maxColors:4,kind:"heart",brief:"synthetic heart"});document.getElementById("direct").onclick=()=>{window.testConnection=PuppetImageLink.connect(q,href,{onResult(p){window.directResult=p;},onStatus(s){window.linkStatus=s;}});};},other.href);
+   const pp=direct.waitForEvent("popup");await direct.locator("#direct").click();const pop=await pp;
+   await pop.getByText("依頼を確認しました",{exact:true}).waitFor();
+   assert.match(await pop.locator("#link-info").textContent(),/127\.0\.0\.1/);assert.notEqual(new URL(pop.url()).origin,new URL(direct.url()).origin);
+   assert.equal(await pop.locator("#return-direct").isEnabled(),false);await pop.locator("#preset").click();await pop.getByText("試写できます。まだ返却されていません。").waitFor();assert.equal(await pop.locator("#return-direct").isEnabled(),false);
+   await pop.locator("#accept").click();await pop.locator("#return-direct").click();await direct.waitForFunction(()=>window.linkStatus==="verified"&&window.directResult);
+   await pop.getByText("依頼元で結果の照合が完了しました。").waitFor();
+   const project=await direct.evaluate(()=>window.directResult);assert.equal(project.width,16);assert.ok(core.compile(project).original.some(Boolean));
+   await pop.close();
+  }finally{await direct.close();}
+  console.log("E25b cross-origin popup, explicit return, bound result and caller acknowledgement PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");

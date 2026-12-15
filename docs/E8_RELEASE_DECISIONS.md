@@ -31,3 +31,6 @@ Current evaluation allowlist adds src/gif.js and src/proposal.js (28 payload pat
 
 ## E20 delta
 Add src/rig.js to the internal rehearsal allowlist (29 payload paths); no rights or deployment approval. Verify all exact paths at candidate commit.
+
+## E25 delta
+Internal rehearsal allowlist adds src/image-request.js, src/image-link.js, studio/image-request.html, studio/image-request.js, examples/image-request.html (34 payload paths). Review exact current candidate before publication; local only, no external AI contract or rights grant.
