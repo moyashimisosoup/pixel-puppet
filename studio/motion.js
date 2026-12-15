@@ -5,6 +5,7 @@ const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
 let recipeView=null,recipePlayer=null,recipeIndex=0;
+let requestGuide=null,requestLink=null,requestReturning=false,requestReturned=false;
 const proposals=PuppetProposal.create();let proposalSerial=0,proposalView=null,proposalIndex=0,proposalPlayer=null;
 function msg(s){$("motion-status").textContent=s;}
 function stop(){player?.destroy();player=null;}
@@ -80,7 +81,7 @@ function render(){
  for(const k of ["layer-back","layer-front","set-anchor","apply-pose"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
  $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase","add-template"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
- renderRig();renderTween();renderRecipe();drawBoard();preview();renderShape();
+ renderRig();renderTween();renderRecipe();drawBoard();preview();renderShape();renderRequestGuide();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
 function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!compiled.original[i]||p.layers.some(l=>l.pixels.some(([x,y])=>x===pt[0]&&y===pt[1])))return;if(add)mask.add(i);else mask.delete(i);}
@@ -432,3 +433,52 @@ $("recipe-accept").onclick=()=>{
  if(commit(()=>asset)){clipId=name;fi=0;render();msg("レシピを追加しました（編集状態のみ・未保存）。");}
 };
 window.addEventListener("pagehide",stopRecipe);
+
+// E27b: trusted same-origin production window; request context never saved in asset/workspace.
+function renderRequestGuide(){
+ if(!requestGuide)return;
+ const q=requestGuide,okSize=p.width===q.width&&p.height===q.height&&p.palette.length<=q.maxColors+1&&compiled.original.some(Boolean);
+ $("request-guide-size").textContent=(okSize?"素材条件一致":"素材条件不一致")+" / 依頼 "+q.width+"×"+q.height+" px・最大 "+q.maxColors+" 色 / 現在 "+p.width+"×"+p.height+" px・"+(p.palette.length-1)+" 色";
+ const host=$("request-guide-motions");host.replaceChildren();let all=okSize;
+ for(const m of q.motions){
+  const cl=compiled.clips[m.name],valid=cl&&cl.loop===m.loop&&cl.frames.every(f=>f.pixels.some(Boolean))&&cl.frames.some(f=>f.pixels.some((v,i)=>v!==cl.frames[0].pixels[i]));
+  all=all&&!!valid;
+  const row=document.createElement("div");row.className="controls";
+  const label=document.createElement("span");label.textContent=m.name+" / "+(m.loop?"ループ":"1回")+" / "+(valid?"準備済み":!cl?"未制作":cl.loop!==m.loop?"ループ条件不一致":"動作画素を確認");
+  const use=document.createElement("button");use.textContent=cl?"この動作を確認":"動作名を入力";use.dataset.motion=m.name;
+  use.onclick=()=>{
+   if(!allowShapeExit()||!workspaceIdle())return;
+   if(cl){clipId=m.name;fi=0;render();}
+   else{
+    $("clip-id").value=m.name;$("clip-id").dispatchEvent(new Event("input"));
+    if([...$("recipe-kind").options].some(o=>o.value===m.name)){$("recipe-kind").value=m.name;$("recipe-kind").dispatchEvent(new Event("change"));}
+   }
+   $("stage-motion").scrollIntoView({block:"start"});
+  };
+  row.append(label,use);host.append(row);
+ }
+ $("request-guide-return").disabled=!all||requestReturning||requestReturned;
+}
+try{
+ const args=new URLSearchParams(location.hash.slice(1));
+ if(args.has("pixelLink")){
+  if(args.get("callerOrigin")!==location.origin)throw Error("Motion Studioの直接制作は同一オリジンの制作依頼画面からのみ利用できます。");
+  requestLink=PuppetImageLink.listen({onRequest(raw){
+   requestGuide=PuppetAnimationRequest.request(raw);requestReturned=false;
+   $("request-guide").hidden=false;$("request-guide-brief").textContent=requestGuide.caller+" / "+requestGuide.requestId+"\n"+requestGuide.brief;
+   $("request-guide-status").textContent="必要な動作を作成してください。";renderRequestGuide();
+  },onStatus(s){if(s==="verified")$("request-guide-status").textContent="制作依頼画面で照合完了。まだ依頼元へは返却していません。";else if(s==="result-sent")$("request-guide-status").textContent="制作依頼画面へ送信しました。";}},PuppetAnimationRequest);
+ }
+}catch(e){msg(e.message);}
+$("request-guide-return").onclick=async()=>{
+ if(!requestGuide||!requestLink||requestReturning||requestReturned||!allowShapeExit()||!workspaceIdle())return;
+ const source=p,n=seq,q=requestGuide;requestReturning=true;renderRequestGuide();
+ const current=()=>p===source&&seq===n&&requestGuide===q&&!shapeDirty()&&!drag&&!shapeDrag;
+ try{
+  const result=await PuppetAnimationRequest.prepare(q,await L.seal(source));
+  if(!current())throw Error("制作状態が変わりました。再確認してください。");
+  await requestLink.send(result,current);requestReturned=true;
+ }catch(e){$("request-guide-status").textContent="返却拒否: "+e.message;}
+ finally{requestReturning=false;renderRequestGuide();}
+};
+window.addEventListener("pagehide",()=>requestLink?.dispose());

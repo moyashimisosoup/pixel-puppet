@@ -55,3 +55,5 @@
 - E26c: nine original local icon stamps adapted to requested size and palette; explicit choice for custom request, same bound preview/approval/result. Next: animated request contract and consumer pilot.
 
 - E27a: animated request/result codec, canonical v1 delivery from v2, requested clip and loop validation, built-in cat and icon motion, frame preview/GIF, optional direct transport codec, independent caller Runtime. Next: request-aware editing roundtrip and actual consumer evaluation.
+
+- E27b: request-aware Motion Studio, required clip checklist, fill requested names/recipe, explicit return into creator preview, separate final approval and actual three-window user workflow. Next: animation consumer pilot and authoring refinements.
