@@ -34,3 +34,6 @@ Add src/rig.js to the internal rehearsal allowlist (29 payload paths); no rights
 
 ## E25 delta
 Internal rehearsal allowlist adds src/image-request.js, src/image-link.js, studio/image-request.html, studio/image-request.js, examples/image-request.html (34 payload paths). Review exact current candidate before publication; local only, no external AI contract or rights grant.
+
+## E26a delta
+Add src/pixelize.js to internal rehearsal allowlist (35 payload paths). Browser-native PNG decode of user-selected bounded files only; no new third-party code or service. Publication rights/approval unchanged.
