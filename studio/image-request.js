@@ -24,4 +24,4 @@ $("save-png").onclick=()=>{if(!accepted)return;const n=seq,name=q.requestId+".pn
 try{
  link=PuppetImageLink.listen({onRequest(raw,origin){$("request-raw").value=raw;read();$("link-info").textContent="直接接続元: "+origin+"（信頼できるアプリか確認してください）";},onStatus(s){if(s==="verified")$("link-info").textContent="依頼元で結果の照合が完了しました。";else if(s==="result-sent")$("link-info").textContent="結果を送信しました。依頼元の確認は別です。";else if(s.startsWith("rejected"))$("link-info").textContent=s;}});
 }catch(e){$("link-info").textContent="直接接続不可: "+e.message;}
-$("return-direct").onclick=async()=>{if(!accepted||!link?.matches(q))return;const n=seq,r=accepted;$("return-direct").disabled=true;try{await link.send(r);}catch(e){if(n===seq){status(e.message);$("return-direct").disabled=false;}}};
+$("return-direct").onclick=async()=>{if(!accepted||!link?.matches(q))return;const n=seq,r=accepted;$("return-direct").disabled=true;try{await link.send(r,()=>n===seq&&accepted===r&&link.matches(q));}catch(e){if(n===seq){status(e.message);$("return-direct").disabled=false;}}};
