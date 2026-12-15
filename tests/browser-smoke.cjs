@@ -589,6 +589,31 @@ const server=http.createServer((req,res)=>{
    }finally{await creator.close();}
   }finally{await ac.close();}
   console.log("E27a cross-origin animation request, native GIF, v2 import, verified multi-clip delivery and caller Runtime PASS");
+  // E27b actual three-window user workflow: app -> creator -> Motion Studio -> creator approval -> app.
+  const app=await browser.newPage({acceptDownloads:true,viewport:{width:900,height:800}});
+  try{
+   await app.goto(url+"examples/animation-request.html");await app.locator("#kind").selectOption("cat");
+   const cp=app.waitForEvent("popup");await app.locator("#direct").click();const creator=await cp;
+   await creator.getByText("依頼を確認しました",{exact:true}).waitFor();
+   const mp=creator.waitForEvent("popup");await creator.locator("#editor-open").click();const motion=await mp;
+   await motion.locator("#request-guide").waitFor({state:"visible"});
+   assert.equal(await motion.locator("#request-guide-return").isEnabled(),false);
+   await motion.locator("#practice-cat").click();await motion.getByText("素材を読み込みました",{exact:true}).waitFor();
+   for(const name of ["sleep","wake","walk"]){
+    await motion.locator('#request-guide-motions button[data-motion="'+name+'"]').click();
+    assert.equal(await motion.locator("#clip-id").inputValue(),name);assert.equal(await motion.locator("#recipe-kind").inputValue(),name);
+    if(name==="walk"){await motion.locator('#recipe-slots select[data-slot="left"]').selectOption("paw-a");await motion.locator('#recipe-slots select[data-slot="right"]').selectOption("paw-b");}
+    await motion.locator("#recipe-linked").check();await motion.locator("#recipe-preview-button").click();await motion.locator("#recipe-accept").click();
+   }
+   assert.equal(await motion.locator("#request-guide-return").isEnabled(),true);
+   await motion.locator("#request-guide-return").click();await creator.getByText("試写できます。まだ返却されていません。").waitFor();
+   assert.equal(await creator.locator("#return-direct").isEnabled(),false);
+   await motion.getByText("制作依頼画面で照合完了。まだ依頼元へは返却していません。").waitFor();await motion.close();
+   await creator.locator("#accept").click();await creator.locator("#return-direct").click();await app.getByText("動作セットを照合しました。受取成功").waitFor();
+   assert.deepEqual(await app.locator("#clip option").evaluateAll(os=>os.map(o=>o.value)),["sleep","wake","walk"]);await app.locator("#clip").selectOption("walk");await app.locator("#play").click();await app.locator("#stop").click();
+   await creator.close();
+  }finally{await app.close();}
+  console.log("E27b real app -> creator -> Motion Studio request guide, recipe editing, re-preview approval and return PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");

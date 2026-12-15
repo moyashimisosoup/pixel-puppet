@@ -103,3 +103,5 @@ E26c: 任意画像の依頼で猫・ねずみ・蝶・葉・毛糸玉・魚・�
 
 ## E27a 動作制作依頼（評価）
 [動作依頼元の例](examples/animation-request.html) → [動作制作依頼](studio/animation-request.html) → 内蔵動作またはMotion Studio保存素材を試写 → 承認・返却 → 依頼元Runtime再生。[契約](docs/ANIMATION_REQUEST.md)。
+
+E27b: 制作依頼をMotion Studioへ渡し、必要動作の一覧を見ながら編集し、制作依頼画面に戻して承認・返却する。編集原本v2は別途保存。
