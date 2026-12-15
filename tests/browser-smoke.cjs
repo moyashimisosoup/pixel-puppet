@@ -555,10 +555,15 @@ const server=http.createServer((req,res)=>{
    await rasterPage.getByText("PNGを読み込みました。変換方法を選んでください。").waitFor();await rasterPage.locator("#raster-prepare").click();await rasterPage.getByText("試写できます。まだ返却されていません。").waitFor();
    await rasterPage.locator("#accept").click();assert.equal(await rasterPage.locator("#save-result").isEnabled(),true);
    await rasterPage.locator("#raster-mode").selectOption("area");assert.equal(await rasterPage.locator("#save-result").isEnabled(),false);
-   await rasterPage.locator("#raster-prepare").click();await rasterPage.locator("#accept").click();const dl=rasterPage.waitForEvent("download");await rasterPage.locator("#save-result").click();
+   await rasterPage.locator("#raster-compare").click();await rasterPage.getByText("変換候補を比較できます。").waitFor();
+   assert.equal(await rasterPage.locator("#compare").isVisible(),true);assert.equal(await rasterPage.locator("#accept").isEnabled(),false);
+   const area=await rasterPage.locator("#compare-area").evaluate(c=>[...c.getContext("2d").getImageData(0,0,c.width,c.height).data]);
+   await rasterPage.locator("#choose-area").click();assert.equal(await rasterPage.locator("#save-result").isEnabled(),false);
+   assert.deepEqual(await rasterPage.locator("#image").evaluate(c=>[...c.getContext("2d").getImageData(0,0,c.width,c.height).data]),area);
+   await rasterPage.locator("#accept").click();const dl=rasterPage.waitForEvent("download");await rasterPage.locator("#save-result").click();
    const result=await B.verifyResult(q,fs.readFileSync(await (await dl).path(),"utf8"));assert.equal(result.width,16);assert.equal(result.height,16);assert.ok(result.palette.length<=4);assert.equal(result.rows[0],"0".repeat(16));assert.equal(result.rows[15],"0".repeat(16));
   }finally{await rasterPage.close();}
-  console.log("E26a local 256px PNG conversion, color limit, aspect padding, approval invalidation and verified return PASS");
+  console.log("E26a/b local 256px PNG conversion, color limit, aspect padding, exact side-by-side selection, approval invalidation and verified return PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");

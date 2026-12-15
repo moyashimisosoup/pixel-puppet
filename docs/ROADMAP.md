@@ -49,3 +49,5 @@
 - E25b: optional direct window request/result transport using exact origins, opener/window identity and random nonce; explicit return and receipt of verified result; cross-origin browser test; file fallback. Actual app adoption, autonomous AI provider and public deployment remain separate.
 
 - E26a: raster-oriented AI prompt and local PNG-to-indexed conversion, bounded decode, contain, nearest/area, alpha threshold, weighted palette reduction, same request/approval/return contract. Strict importer unchanged. Next: candidate comparison, richer generation and animated delivery.
+
+- E26b: side-by-side PNG conversion candidates, exact selected output to pending preview, independent validation and no auto approval. Next: additional local icon generators and animated request contract.
