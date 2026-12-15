@@ -10,3 +10,16 @@ test("APP-040 shared v2 matches original artifact pixel content and all requests
   assert.deepEqual(a.rows,image.rows);assert.equal(c.width,n);assert.equal(c.height,n);
  }
 });
+
+test("APP-040 v3 revised samples match actual result rows and retain v2 IDs",async()=>{
+ const v3=require("../evaluation/app040-icon-quality/v3.json");
+ assert.equal(v3.assets.length,27);
+ assert.equal(crypto.createHash("sha256").update(JSON.stringify(v3.assets)).digest("hex"),v3.originalRowsSha256);
+ const prev=new Map(bundle.assets.map(a=>[a[0],a]));
+ for(const [id,label,n,image] of v3.assets){
+  const old=prev.get(id.replace(/-v3$/,""));assert.ok(old&&old[2]===n);assert.notDeepEqual(image,old[3]);
+  const q=I.makeRequest({requestId:"wwc-"+id+"-v1",caller:"weather-wellness-checker",width:n,height:n,maxColors:9,kind:"custom",brief:label+"。Quiet notebookの紙色・青灰・珊瑚色。透過背景、整数画素、既存素材を変更しない。"});
+  const p=await I.proposal(q,image),r=await I.prepare(q,JSON.stringify(p)),a=await I.verifyResult(q,JSON.stringify(r)),c=E.compile(a);
+  assert.deepEqual(a.rows,image.rows);assert.equal(c.width,n);assert.equal(c.height,n);
+ }
+});
