@@ -43,3 +43,5 @@
 - E24a: guided navigation and status, editable semantic roles, hierarchy tree with part selection, mobile preview-first, prepared synthetic practice cat, all eight recipe adoption/geometry tests. E24b: further visual quality, practical save/reopen and delivery evaluation.
 
 - E24b: optional collision-free automatic clip naming, direct recipe navigation, explicit preview/adoption, practice asset portable v2 and workspace reopen/undo/redo regression. Next: visual motion refinement and user-device evaluation; publication/rights gates remain separate.
+
+- E25a: local static image request/result file exchange, deterministic spark/heart presets, manual AI indexed-image proposal, exact preview and approval, PNG/v1 export, independent caller demo. No external AI or RPC. Next: actual consumer adoption, richer generation and optional approved transport.

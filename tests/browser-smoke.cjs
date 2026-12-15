@@ -502,6 +502,32 @@ const server=http.createServer((req,res)=>{
   await puppet.getByText("制作セッションを復元しました").waitFor();assert.deepEqual(await drawingPixel(1,0),[0,0,0,0]);await puppet.locator("#redo").click();assert.deepEqual(await drawingPixel(1,0),[40,59,54,255]);
   await puppet.locator("#drawing-work-clear").click();assert.equal(await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"drawing-work")),null);
   assert.deepEqual(puppetErrors,[]);console.log("E16 Drawing workspace persistence, redo, controls, portable JSON and atomic corruption rejection PASS");
+  // E25a: two separate browser pages exchange a real request/result file.
+  const caller=await browser.newPage({acceptDownloads:true}),creator=await browser.newPage({acceptDownloads:true,viewport:{width:390,height:800}});
+  const errs=[];caller.on("pageerror",e=>errs.push(e.message));creator.on("pageerror",e=>errs.push(e.message));
+  try{
+   await caller.goto(url+"examples/image-request.html");const reqDl=caller.waitForEvent("download");await caller.locator("#send").click();const reqBytes=fs.readFileSync(await (await reqDl).path());
+   await creator.goto(url+"studio/image-request.html");await creator.locator("#request-file").setInputFiles({name:"request.json",mimeType:"application/json",buffer:reqBytes});
+   await creator.getByText("依頼を確認しました",{exact:true}).waitFor();await creator.locator("#preset").click();await creator.getByText("試写できます。まだ返却されていません。").waitFor();assert.equal(await creator.locator("#save-result").isEnabled(),false);
+   await creator.locator("#cancel").click();assert.equal(await creator.locator("#image").isVisible(),false);await creator.locator("#preset").click();await creator.locator("#accept").click();const rd=creator.waitForEvent("download");await creator.locator("#save-result").click();const resultBytes=fs.readFileSync(await (await rd).path());
+   const pngDl=creator.waitForEvent("download");await creator.locator("#save-png").click();const png=await require("../src/png.js").decode(fs.readFileSync(await (await pngDl).path()));
+   const p=await require("../src/image-request.js").verifyResult(JSON.parse(reqBytes),resultBytes.toString()),c=core.compile(p);
+   assert.deepEqual([...png.rgba],Array.from(c.original).flatMap(v=>[0,1,2,3].map(i=>parseInt(c.palette[v].slice(1+2*i,3+2*i),16))));
+   await caller.locator("#result").setInputFiles({name:"result.json",mimeType:"application/json",buffer:resultBytes});await caller.getByText("依頼と画像を照合しました。受取成功").waitFor();
+   assert.deepEqual(await caller.locator("#preview").evaluate(c=>[...c.getContext("2d").getImageData(0,0,c.width,c.height).data]),[...png.rgba]);
+   // Custom image handoff: use a synthetic AI response, never contact an external service.
+   await caller.locator("#kind").selectOption("custom");const customDl=caller.waitForEvent("download");await caller.locator("#send").click();const customBytes=fs.readFileSync(await (await customDl).path()),custom=JSON.parse(customBytes);
+   await creator.locator("#request-file").setInputFiles({name:"custom.json",mimeType:"application/json",buffer:customBytes});await creator.getByText("依頼を確認しました",{exact:true}).waitFor();assert.equal(await creator.locator("#preset").isEnabled(),false);
+   await creator.locator("#ai-prompt").click();await creator.waitForFunction(()=>document.getElementById("prompt").value.includes("requestHash"));
+   const B=require("../src/image-request.js"),proposal=await B.proposal(custom,{palette:["#00000000","#34493fff"],rows:Array(custom.height).fill("1"+"0".repeat(custom.width-1))});
+   assert.ok((await creator.locator("#prompt").inputValue()).includes(proposal.requestHash));
+   await creator.locator("#proposal-raw").fill(JSON.stringify({...proposal,requestId:"incorrect-request"}));await creator.locator("#prepare").click();await creator.getByText(/提案拒否/).waitFor();assert.equal(await creator.locator("#accept").isEnabled(),false);
+   await creator.locator("#proposal-raw").fill(JSON.stringify(proposal));await creator.locator("#prepare").click();await creator.locator("#accept").click();const customResult=creator.waitForEvent("download");await creator.locator("#save-result").click();
+   await caller.locator("#result").setInputFiles({name:"custom-result.json",mimeType:"application/json",buffer:fs.readFileSync(await (await customResult).path())});await caller.getByText("依頼と画像を照合しました。受取成功").waitFor();
+   await creator.locator("#request-raw").fill("{}");assert.equal(await creator.locator("#save-result").isEnabled(),false);
+   assert.deepEqual(errs,[]);
+  }finally{await caller.close();await creator.close();}
+  console.log("E25a independent caller/creator file exchange, approval gate, native PNG pixel equality and verified return PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
   console.log("Pixel UI Kit resizing, native keyboard controls and asset library PASS");
   console.log("Pixel Puppet Chromium: C08 fixture, frame seek, locked original, validation and JSON export PASS");

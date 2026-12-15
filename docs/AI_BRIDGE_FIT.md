@@ -19,3 +19,6 @@ First synthetic-only acceptance tests: malformed/oversized JSON, reserved fields
 
 ## E17 implementation boundary
 Local propose-motion only is implemented as an evaluation candidate. See LOCAL_MOTION_PROPOSAL.md and tests/proposal.test.cjs. Existing compiler and runtime are reused; no shared adapter import or external connection. create-new remains separate future evaluation. Receipt reports editor acceptance, not file/terminal persistence. Session replay protection is intentionally not a cross-reload ledger.
+
+## E25a local create-new evaluation
+Static image request/result file exchange and isolated proposal preview/explicit acceptance implemented in IMAGE_REQUEST.md. Reuses Core compile; separate caller example validates request/output hashes. No shared adapter import, external API, authentication, persistence or live RPC. Manual AI prompt is opt-in copy; built-in presets are deterministic, not AI. Actual app adoption and public deployment remain separate.
