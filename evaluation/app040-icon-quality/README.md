@@ -14,3 +14,6 @@
 4. 汎用素材はAPP-039の制作・評価ライブラリ候補。正式な再利用条件や登録は別承認。自動採点だけで「かわいい」「納品品質」を保証しない。
 
 APP-040側で手置きドットによる修正を並行実施する。Pixel Puppet側では品質監査・校正ワークフローの改善案を検討してほしい。
+
+## v3 校正結果（対照）
+`v3.json` に実生成した27点を別IDで追加。元60点はv2.jsonに保持。固定APP-040 f6f8d12 / [専用CI 49530703162](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/49530703162) success、[artifact 16874091179](https://github.com/moyashimisosoup/weather-wellness-checker/actions/runs/49530703162/artifacts/16874091179)。実artifactから計算したv2行ハッシュは元60点と一致、v3行ハッシュはv3.jsonで照合予定。鶏2、簡略天気6、体調5、汎用14。`polish.html` で新旧比較。v3は手置き原画（AI支援による校正）、全60点の修正済みとはしない。形の識別・見た目の好み・権利・実機は別途検収。今後の制作支援を検討する対照資料であり、正式な納品物ではない。
