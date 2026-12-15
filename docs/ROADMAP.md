@@ -61,3 +61,5 @@
 - E28a: fixed APP-041 real environment UI isolated consumer pilot (test-only request controls, approved butterfly animation, original SVG fallback, disposal and reduced motion). No APP-041 source or Pages changes. Next: visual review and separate consumer adoption.
 
 - E28b: offline developer/AI request CLI, explicit template or source/proposal/PNG, verified candidate bundle, separate hash-confirmed evaluation selection, no remote writes. Next: immutable evaluation asset catalog and delivery lifecycle.
+
+- E29a: local selected-delivery catalog with explicit asset ID/revision, source reference and bundle hash, verification and exact export, no overwrite or implicit latest. Rights pending; separate from browser authoring library. Next: visual review and cross-app workflow enhancements.
