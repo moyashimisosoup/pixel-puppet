@@ -29,3 +29,6 @@ For arbitrary generated artwork, the creator can prepare a raster-oriented AI pr
 
 ## E26b compare candidates
 The PNG route offers side-by-side nearest and area candidates from the same source/threshold. Each candidate is independently compiled and request-bound; one invalid candidate can be refused without suppressing the other. Identical output hashes are reported. Selecting a candidate moves the exact validated raster to the pending preview, not approval. Source, request and option changes invalidate pending comparison and approval. Compare is local, in memory only.
+
+## E26c built-in icon stamps
+For custom requests, choose one of nine original indexed 12px teaching templates (cat, mouse, butterfly, leaf, yarn, fish, moth, feather, moon). Nearest-neighbor contain and requested palette budget reuse the pixelize engine. This is deterministic template rendering, not language-to-image AI; no automatic matching to the brief. Preview, explicit approval, result validation and direct/file return are unchanged. Very small target sizes may erase details or be rejected. Rights/publication review remains pending.

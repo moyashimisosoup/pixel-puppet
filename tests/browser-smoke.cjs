@@ -562,6 +562,7 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(await rasterPage.locator("#image").evaluate(c=>[...c.getContext("2d").getImageData(0,0,c.width,c.height).data]),area);
    await rasterPage.locator("#accept").click();const dl=rasterPage.waitForEvent("download");await rasterPage.locator("#save-result").click();
    const result=await B.verifyResult(q,fs.readFileSync(await (await dl).path(),"utf8"));assert.equal(result.width,16);assert.equal(result.height,16);assert.ok(result.palette.length<=4);assert.equal(result.rows[0],"0".repeat(16));assert.equal(result.rows[15],"0".repeat(16));
+   await rasterPage.locator("#stamp-kind").selectOption("butterfly");assert.equal(await rasterPage.locator("#save-result").isEnabled(),false);await rasterPage.locator("#stamp-preview").click();await rasterPage.getByText("試写できます。まだ返却されていません。").waitFor();await rasterPage.locator("#accept").click();const sd=rasterPage.waitForEvent("download");await rasterPage.locator("#save-result").click();const stamp=await B.verifyResult(q,fs.readFileSync(await (await sd).path(),"utf8"));assert.deepEqual({palette:stamp.palette,rows:stamp.rows},require("../src/image-stamps.js").create("butterfly",16,16,3));
   }finally{await rasterPage.close();}
   console.log("E26a/b local 256px PNG conversion, color limit, aspect padding, exact side-by-side selection, approval invalidation and verified return PASS");
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
