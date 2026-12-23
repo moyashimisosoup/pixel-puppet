@@ -27,6 +27,6 @@ function film(host,frames,selected,draw,pick){
  if(r.left<area.left)host.scrollLeft+=r.left-area.left-4;else if(r.right>area.right)host.scrollLeft+=r.right-area.right+4;
 }
 // Closes the list of works when the user turns to something else.
-document.addEventListener("pointerdown",e=>{if(!$("resume-body").hidden&&!e.target.closest?.("#resume-body,#resume-toggle"))$("resume-toggle").click();});
+document.addEventListener("pointerdown",e=>{if($("resume-body")&&!$("resume-body").hidden&&!e.target.closest?.("#resume-body,#resume-toggle"))$("resume-toggle").click();});
 root.PuppetShell=Object.freeze({PAIR,TAB,read,write,workId,artKey,mark,tabs,film});
 })(globalThis);

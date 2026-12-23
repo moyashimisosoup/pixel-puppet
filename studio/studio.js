@@ -171,7 +171,7 @@ resume=PuppetResume.mount({kind:"drawing",skipRestore:!!opened,onWork:id=>{if(li
  }});
 const linking=(async()=>{
  const pair=Shell.read(Shell.PAIR),before=Shell.workId("drawing");
- if(opened){history.replaceState(null,"",location.pathname+location.search);Shell.write("pixel-puppet:draw-open",null);try{draft.fork(opened);cursor=[0,0];selected=1;resume.detach(false);render();status("動かしている作品の絵を開きました。描き直しても、部位と動きは引き継ぎます。");}catch(e){status("読み込み拒否: "+PuppetMessages.text(e));}}
+ if(opened){history.replaceState(null,"",location.pathname+location.search);Shell.write("pixel-puppet:draw-open",null);try{draft.fork(opened);cursor=[0,0];selected=1;resume.detach(false);render();status(Shell.read(Shell.PAIR)?"動かしている作品の絵を開きました。描き直しても、部位と動きは引き継ぎます。":"変換した絵を開きました。目や口などを手直ししてください。");}catch(e){status("読み込み拒否: "+PuppetMessages.text(e));}}
  await resume.started;started=true;
  if(!pair?.motion||(!opened&&(!pair.drawing||pair.drawing!==before||resume.current().id!==before)))return;
  try{const db=await PuppetProjectStore.open(),work=(await db.list("motion")).find(w=>w.id===pair.motion),data=work&&await db.load(work.id,work.revision);if(data&&!linked){linked={id:work.id,asset:data.asset,art:Shell.artKey(data.asset),clip:data.selection.clipId};filmKey="";render();}}catch{/* 部位と動きを読めないときは、絵だけを編集する */}
