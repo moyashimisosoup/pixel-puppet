@@ -40,7 +40,7 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - [公開前の確認事項](docs/RELEASE_READINESS.md)・`node tools/stage-web.cjs NEW_OUTPUT_DIR`：許可リスト付き隔離Web評価ビルド。正式公開ではない。
 
 ## 開発・検証
-Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
+Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。詳しくは[試験の動かし方](docs/TESTING.md)。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 
 - [独立設計](docs/DESIGN.md)・[ロードマップ](docs/ROADMAP.md)・[移植元と検証](docs/MIGRATION.md)
 - [E1設計](docs/E1.md)・[先行技術構想](docs/CONCEPT.md)
@@ -61,7 +61,7 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - 別部位の確定済み姿勢動作を同時合成、または順次合成。原画・元動作を保持し、既存の整数画素コンパイルで検証。[合成仕様](docs/MOTION_COMPOSITION.md)。
 
 ## E16 Drawing Studio 制作セッション（評価）
-- 原画・Undo/Redo・ツール・選択色・カーソル・グリッドを別枠で保存/復元、JSON持ち運び。全履歴を検証後に復元。自動保存/同期なし。[仕様](docs/DRAWING_WORKSPACE.md)。
+- 原画・Undo/Redo・ツール・選択色・カーソル・グリッドを別枠で保存/復元、JSON持ち運び。全履歴を検証後に復元。描く画面と動かす画面は[自動保存](docs/AUTOSAVE.md)に対応。同期なし。[仕様](docs/DRAWING_WORKSPACE.md)。
 
 ## E17 AI動作提案（ローカル評価）
 - Motion Studioの任意パネルで制作情報JSONを出力し、追加動作の提案JSONを検証・コマ確認・再生・明示採用。既存素材と原画を維持し、期限・元素材ハッシュ・重複IDを検査。外部AI接続なし。[仕様](docs/LOCAL_MOTION_PROPOSAL.md)。

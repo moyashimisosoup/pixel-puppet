@@ -1,4 +1,4 @@
-/* Explicit local checkpoint slots. No autosave, network, or storage outside named slots. */
+/* Explicit local checkpoint slots. No network, or storage outside named slots. Autosave lives in project-store.js. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.PuppetCheckpoint=factory();})(globalThis,function(){
 "use strict";
 const LIMIT=4*1024*1024;
