@@ -4,6 +4,7 @@ const example={version:1,width:8,height:8,palette:["#00000000","#34493fff","#b0c
 const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0,resume=null;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
+let weldView=null,recipeSizeChosen=false;
 let recipeView=null,recipePlayer=null,recipeIndex=0;
 let requestGuide=null,requestLink=null,requestReturning=false,requestReturned=false;
 const proposals=PuppetProposal.create();let proposalSerial=0,proposalView=null,proposalIndex=0,proposalPlayer=null;
@@ -11,13 +12,13 @@ function msg(s){$("motion-status").textContent=s;}
 function stop(){player?.destroy();player=null;}
 function resetSelection(){clearShape();mask.clear();anchor=[0,0];cursor=[0,0];layerId="";clipId=Object.keys(p.clips)[0];fi=0;}
 function validate(q){return E.compile(L.compile(q));}
-function install(q,c){stop();invalidateProposal();invalidateRecipe();p=q;compiled=c;}
+function install(q,c){stop();closeWeld();invalidateProposal();invalidateRecipe();p=q;compiled=c;}
 // Changes with the same group within a second are one history entry, such as typing a number.
 let lastEdit=null;
 function commit(fn,group){try{seq++;const before=p,q=fn(copy(p));for(const [name,cl] of Object.entries(q.clips)){const old=before.clips[name];if(old?.generation&&cl.generation&&JSON.stringify(old.frames)!==JSON.stringify(cl.frames))cl.generation.edited=true;}const c=validate(q);if(!(group&&lastEdit?.group===group&&lastEdit.asset===before&&Date.now()-lastEdit.at<1000)){undo.push(before);if(undo.length>64)undo.shift();}redo=[];install(q,c);lastEdit={group,asset:q,at:Date.now()};msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+T(e));return false;}}
 function undoRedo(from,to){if(!from.length||!allowShapeExit())return;seq++;const q=from.pop();to.push(p);install(q,validate(q));mask.clear();clearShape();render();msg("履歴を復元");}
 // keep=false: built-in samples are saved only after the first edit.
-function replace(q,keep=true){if(!allowShapeExit())return false;const c=validate(q);resume?.flush();undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);resetSelection();render();resume?.detach(keep);msg("素材を読み込みました");return true;}
+function replace(q,keep=true){if(!allowShapeExit())return false;const c=validate(q);resume?.flush();undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);recipeSizeChosen=false;resetSelection();render();resume?.detach(keep);msg("素材を読み込みました");return true;}
 function setOptions(el,items,value){el.replaceChildren();for(const [v,t] of items){const o=document.createElement("option");o.value=v;o.textContent=t;el.append(o);}el.value=value;}
 function drawPixels(canvas,pixels,zoom){const c=canvas.getContext("2d"),w=p.width,h=p.height;canvas.width=w;canvas.height=h;canvas.style.width=w*zoom+"px";const img=c.createImageData(w,h);
  pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});c.putImageData(img,0,0);}
@@ -31,7 +32,15 @@ function drawBoard(){
 }
 const layerName=id=>p.layers.find(l=>l.id===id)?.label||id,clipName=id=>Object.hasOwn(p.clips,id)?p.clips[id].label||id:id+"（削除済み）";
 function current(){return p.clips[clipId].frames[fi];}
-function preview(){stop();drawPixels(pv,compiled.clips[clipId].frames[fi].pixels,Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height)))));$("motion-info").textContent=clipName(clipId)+" / "+(fi+1)+"コマ / "+current().ms+"ms";drawOnion();}
+function drawGaps(canvas,pixels,show=true){
+ const w=p.width,h=p.height,found=PuppetWeld.gaps(compiled.original,pixels,w,h);canvas.width=w;canvas.height=h;
+ if(show){const c=canvas.getContext("2d");c.fillStyle="#e0218aff";for(const i of found)c.fillRect(i%w,Math.floor(i/w),1,1);}
+ return found.length;
+}
+function preview(){stop();drawPixels(pv,compiled.clips[clipId].frames[fi].pixels,Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height)))));$("motion-info").textContent=clipName(clipId)+" / "+(fi+1)+"コマ / "+current().ms+"ms";drawOnion();
+ const n=drawGaps($("gap-overlay"),compiled.clips[clipId].frames[fi].pixels,$("show-gaps").checked);
+ $("gap-info").textContent=n?"このコマのすき間: "+n+"画素"+($("show-gaps").checked?"（ピンクの印）":""):"このコマにすき間はありません。";
+}
 function drawOnion(){
  const canvas=$("onion-preview"),show=$("onion").checked;canvas.hidden=!show;if(!show){$("onion-info").textContent="";return;}
  const frames=compiled.clips[clipId].frames,w=p.width,h=p.height,cur=frames[fi].pixels,prev=frames[fi-1]?.pixels,next=frames[fi+1]?.pixels,z=Math.max(1,Math.min(12,Math.floor(240/Math.max(w,h))));
@@ -72,7 +81,7 @@ function render(){
  $("layer-info").textContent=l?l.pixels.length+"画素 / 接合点 "+l.anchor.join(",")+" / 役割 "+(l.role||"未設定")+(l.label?" / ID "+l.id:""):"部位を選択してください";
  setOptions($("pose-layer"),p.layers.length?p.layers.map(l=>[l.id,layerName(l.id)+(l.role?" ("+l.role+")":"")]):[["","部位なし"]],layerId);
  $("edit-role").value=l?.role||"";$("edit-role").disabled=!l;$("apply-role").disabled=!l;
- for(const k of ["layer-label","rename-layer","remove-layer"])$(k).disabled=!l;$("layer-label").value=l?layerName(l.id):"";$("clip-label").value=clipName(clipId);$("remove-clip").disabled=Object.keys(p.clips).length===1;
+ for(const k of ["layer-label","rename-layer","remove-layer","weld-open"])$(k).disabled=!l;$("layer-label").value=l?layerName(l.id):"";$("clip-label").value=clipName(clipId);$("remove-clip").disabled=Object.keys(p.clips).length===1;
  $("motion-overview").textContent=p.id+" / "+p.width+"×"+p.height+" px / 部位 "+p.layers.length+" / 動作 "+Object.keys(p.clips).length;
  const g=p.clips[clipId].generation,space=L.poseSpace(p.clips[clipId]);
  $("motion-clip-origin").textContent=(space==="baked"?"連動済み":space==="local"?"連動前":"生成経緯不明")+(g?" / "+g.method+(g.sources.length?" / 元: "+g.sources.map(clipName).join(", "):""):"")+(p.clips[clipId].label?" / 組込用のID "+clipId:"");
@@ -85,7 +94,7 @@ function render(){
  const f=current(),t=f.poses?.[layerId]||{};showNumber("ms",f.ms);showNumber("dx",t.dx??0);showNumber("dy",t.dy??0);$("visible").checked=t.visible??true;$("fx").checked=t.flipX??false;$("fy").checked=t.flipY??false;const shapes=[["base","基本形"],...Object.keys(l?.variants||{}).map(k=>[k,k])],source=$("shape-source").value;setOptions($("variant"),shapes,t.variant??"base");setOptions($("shape-source"),shapes,shapes.some(x=>x[0]===source)?source:"base");
  for(const k of ["layer-back","layer-front","set-anchor","dx","dy","visible","fx","fy","variant"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
- $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase","add-template"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
+ $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
  renderRig();renderTween();renderRecipe();drawBoard();preview();renderShape();renderRequestGuide();
  resume?.notify();
 }
@@ -98,8 +107,32 @@ board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId){
 board.onkeydown=e=>{const ds={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(ds[e.key]){e.preventDefault();cursor=[Math.max(0,Math.min(p.width-1,cursor[0]+ds[e.key][0])),Math.max(0,Math.min(p.height-1,cursor[1]+ds[e.key][1]))];drawBoard();}else if(e.key===" "){e.preventDefault();visit(cursor,!mask.has(cursor[1]*p.width+cursor[0]));drawBoard();}};
 function setMode(m){mode=m;$("mask-mode").setAttribute("aria-pressed",String(m==="mask"));$("anchor-mode").setAttribute("aria-pressed",String(m==="anchor"));}
 $("mask-mode").onclick=()=>setMode("mask");$("anchor-mode").onclick=()=>setMode("anchor");$("clear-mask").onclick=()=>{mask.clear();drawBoard();};
-$("add-part").onclick=()=>{if(!allowShapeExit())return;let made;const role=$("part-role").value.trim();if(commit(q=>{made=L.newName(q,"layer",$("part-id").value);return L.renameLayer(L.cut(q,made.id,[...mask].sort((a,b)=>a-b),anchor,role),made.id,made.label);})){mask.clear();clearShape();layerId=made.id;render();}};
-function selectLayer(name){if(!allowShapeExit()||!workspaceIdle())return false;clearShape();layerId=name;const l=p.layers.find(l=>l.id===layerId);if(l)anchor=l.anchor.slice();render();return true;}
+$("add-part").onclick=()=>{if(!allowShapeExit())return;let made;const role=$("part-role").value.trim();if(commit(q=>{made=L.newName(q,"layer",$("part-id").value);return L.renameLayer(L.cut(q,made.id,[...mask].sort((a,b)=>a-b),anchor,role),made.id,made.label);})){mask.clear();clearShape();layerId=made.id;render();openWeld(false);}};
+// Shows the selected part moved away from its neighbors, without and with the underlay. Nothing changes until accepted.
+function closeWeld(){weldView=null;$("weld-panel").hidden=true;}
+function openWeld(asked){
+ if(!layerId)return;
+ $("weld-radius").value=String(Math.max(1,Math.min(4,Math.round(Math.min(p.width,p.height)/24))));
+ weldView={layer:layerId};
+ if(!renderWeld()){closeWeld();if(asked)msg("この部位に追加できる下地はありません。");}
+}
+function renderWeld(){
+ const {layer}=weldView,radius=Number($("weld-radius").value),{asset,cells}=PuppetWeld.plan(p,{radius,layerIds:[layer]});if(!cells.length)return false;
+ const moved=(a,dx,dy)=>{try{return E.compile(L.compile({...a,clips:{moved:{loop:false,returnToBase:false,frames:[{ms:100,poses:{[layer]:{dx,dy}}}]}}})).clips.moved.frames[0].pixels;}catch{return null;}};
+ const count=pixels=>PuppetWeld.gaps(compiled.original,pixels,p.width,p.height).length;
+ // The direction that opens the widest gap shows the difference best.
+ const tries=[[0,-radius],[radius,0],[-radius,0],[0,radius]].map(d=>({d,pixels:moved(p,...d)})).filter(t=>t.pixels).sort((a,b)=>count(b.pixels)-count(a.pixels));
+ const before=tries[0]?.pixels??compiled.original,after=(tries[0]&&moved(asset,...tries[0].d))??compiled.original,zoom=Math.max(1,Math.min(10,Math.floor(180/Math.max(p.width,p.height))));
+ drawPixels($("weld-before"),before,zoom);drawPixels($("weld-after"),after,zoom);
+ $("weld-before-info").textContent="下地なし: すき間 "+count(before)+"画素";$("weld-after-info").textContent="下地あり: すき間 "+count(after)+"画素";
+ for(const id of ["weld-before","weld-after"])$(id).setAttribute("aria-label",layerName(layer)+"を動かした見本。"+$(id+"-info").textContent);
+ weldView.asset=asset;weldView.count=cells.length;$("weld-panel").hidden=false;$("weld-accept").disabled=false;return true;
+}
+$("weld-radius").onchange=()=>{if(weldView&&!renderWeld())$("weld-accept").disabled=true;};
+$("weld-open").onclick=()=>{if(allowShapeExit()&&workspaceIdle())openWeld(true);};
+$("weld-skip").onclick=()=>{closeWeld();msg("下地は付けていません。");};
+$("weld-accept").onclick=()=>{if(!weldView||!allowShapeExit())return;const {asset,count}=weldView;if(commit(()=>asset))msg("下地を"+count+"画素付けました。静止した姿は変わりません。");};
+function selectLayer(name){if(!allowShapeExit()||!workspaceIdle())return false;clearShape();closeWeld();layerId=name;const l=p.layers.find(l=>l.id===layerId);if(l)anchor=l.anchor.slice();render();return true;}
 $("layer").onchange=$("pose-layer").onchange=e=>{if(!selectLayer(e.target.value))e.target.value=layerId;};
 $("apply-role").onclick=()=>{if(!allowShapeExit()||!workspaceIdle())return;const role=$("edit-role").value.trim();if(commit(q=>L.setRole(q,layerId,role)))msg("役割を更新しました（原画・動作は変更なし）。");};
 for(const [id,target] of [["jump-rig","rig-panel"],["jump-rig-motion","rig-panel"],["jump-recipe","recipe-panel"],["jump-recipe-source","recipe-panel"]])$(id).onclick=()=>{$(target).open=true;};
@@ -145,7 +178,7 @@ for(const [id,key] of [["visible","visible"],["fx","flipX"],["fy","flipY"]])$(id
 $("variant").onchange=e=>{if(!setPose("variant",e.target.value))render();};
 function moveFrame(d){const j=fi+d;if(j<0||j>=p.clips[clipId].frames.length)return;if(commit(q=>{const fs=q.clips[clipId].frames;[fs[fi],fs[j]]=[fs[j],fs[fi]];return q;})){fi=j;render();}}
 $("frame-left").onclick=()=>moveFrame(-1);$("frame-right").onclick=()=>moveFrame(1);
-$("onion").onchange=drawOnion;
+$("onion").onchange=drawOnion;$("show-gaps").onchange=preview;
 function selectedLayer(){return p.layers.find(l=>l.id===layerId);}
 function putVariant(pixels){$("variant-data").value=JSON.stringify(pixels);}
 let shapeBaseline=null,shapeActive=false,leaveWarning=false;
@@ -197,14 +230,13 @@ $("discard-variant").onclick=()=>{clearShape();renderShape();msg("形状の下�
 function editVariant(erase){try{const pixels=JSON.parse($("variant-data").value||"[]");if(!Array.isArray(pixels))throw Error("画素配列が必要");const [x,y]=cursor,v=Number($("under-color").value),next=pixels.filter(q=>!(Array.isArray(q)&&q[0]===x&&q[1]===y));if(!erase&&v)next.push([x,y,v]);shapeActive=true;putVariant(next);renderShape();msg("形状の下書きを更新しました。保存で検証します。");}catch(e){msg("操作拒否: "+T(e));}}
 $("variant-pixel").onclick=()=>editVariant(false);$("variant-erase").onclick=()=>editVariant(true);
 $("save-variant").onclick=()=>{const name=$("variant-id").value.trim();if(!shapeActive){msg("基本形を読み込むか、形状を描画してください。");return;}if(commit(q=>L.setVariant(q,layerId,name,JSON.parse($("variant-data").value)))){$("shape-source").value=name;shapeBaseline=shapeKey();updateShapeStatus();}};
-$("add-template").onclick=()=>createClip((q,name)=>L.template(q,layerId,$("template").value,name));
 $("clear-patch").onclick=()=>commit(q=>{delete q.clips[clipId].frames[fi].patch;return q;});
-$("play-motion").onclick=()=>{stop();player=Puppet.create(L.compile(p));player.mount(pv,{scale:Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height))))}).play(clipId);};
+$("play-motion").onclick=()=>{stop();$("gap-overlay").width=1;$("gap-info").textContent="再生中";player=Puppet.create(L.compile(p));player.mount(pv,{scale:Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height))))}).play(clipId);};
 $("pause-motion").onclick=preview;
 // Text fields keep their own undo. Buttons, links and the two drawing boards keep their own Space key.
 document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.isComposing||e.altKey)return;
- const el=e.target,typing=el.isContentEditable||el.matches?.("textarea,input:not([type=checkbox]):not([type=file])"),key=e.key.toLowerCase();
+ const el=e.target,typing=el.isContentEditable||el.matches?.("textarea,input:not([type=checkbox]):not([type=file]):not([type=range])"),key=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&!typing&&(key==="z"||key==="y")){e.preventDefault();if(!workspaceIdle())return;if(key==="y"||e.shiftKey)undoRedo(redo,undo);else undoRedo(undo,redo);}
  else if(e.key===" "&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!typing&&!el.closest?.("button,a,summary,select,input,canvas[tabindex]")){e.preventDefault();if(e.repeat)return;if(player?.snapshot().state==="playing")preview();else $("play-motion").click();}
 });window.addEventListener("resize",drawBoard);
@@ -443,23 +475,27 @@ $("tween-create").onclick=()=>{
 function stopRecipe(){recipePlayer?.destroy();recipePlayer=null;}
 function invalidateRecipe(){stopRecipe();recipeView=null;$("recipe-preview").hidden=true;}
 function recipeBindings(){return Object.fromEntries([...$("recipe-slots").querySelectorAll("select")].map(e=>[e.dataset.slot,e.value]));}
+// "part:" kinds move one chosen part with a simple template; the others need parts with matching roles.
+function partKind(){const v=$("recipe-kind").value;return v.startsWith("part:")?v.slice(5):null;}
 function renderRecipe(){
- const kind=$("recipe-kind").value,spec=L.recipeSpec(kind),old=recipeBindings(),host=$("recipe-slots");host.replaceChildren();
+ const part=partKind(),kind=$("recipe-kind").value,spec=part?[{slot:"part"}]:L.recipeSpec(kind),old=recipeBindings(),host=$("recipe-slots");host.replaceChildren();
  const missing=[];
+ $("recipe-size").disabled=!["breath","surprise","walk"].includes(kind);$("recipe-tempo").disabled=$("recipe-linked").disabled=!!part;
  for(const slot of spec){
   const label=document.createElement("label"),el=document.createElement("select"),row=document.createElement("div");
-  row.className="controls";label.textContent=slot.slot+"（"+slot.roles.join("/")+(slot.variant?" / "+slot.variant:"")+"）：";
+  row.className="controls";label.textContent=part?"動かす部位：":slot.slot+"（"+slot.roles.join("/")+(slot.variant?" / "+slot.variant:"")+"）：";
   el.dataset.slot=slot.slot;el.setAttribute("aria-label","レシピ部位 "+slot.slot);
-  const matching=p.layers.filter(l=>slot.roles.includes(l.role)&&(!slot.variant||Object.hasOwn(l.variants||{},slot.variant)));
-  const value=matching.some(l=>l.id===old[slot.slot])?old[slot.slot]:matching.length===1?matching[0].id:"";
+  const matching=part?p.layers:p.layers.filter(l=>slot.roles.includes(l.role)&&(!slot.variant||Object.hasOwn(l.variants||{},slot.variant)));
+  const value=part?layerId:matching.some(l=>l.id===old[slot.slot])?old[slot.slot]:matching.length===1?matching[0].id:"";
   setOptions(el,[["","選択してください"],...matching.map(l=>[l.id,layerName(l.id)])],value);
-  if(!matching.length)missing.push(slot.roles.join("/")+(slot.variant?" + "+slot.variant:""));
-  el.onchange=()=>{invalidateRecipe();recipeStatus();};label.append(el);row.append(label);host.append(row);
+  if(!matching.length)missing.push(part?"部位":slot.roles.join("/")+(slot.variant?" + "+slot.variant:""));
+  el.onchange=()=>{if(part){if(!selectLayer(el.value))el.value=layerId;return;}invalidateRecipe();recipeStatus();};label.append(el);row.append(label);host.append(row);
  }
+ if(!recipeSizeChosen){const l=p.layers.find(l=>l.id===Object.values(recipeBindings())[0]),ys=l?.pixels.map(q=>q[1])??[0];$("recipe-size").value=String(Math.max(1,Math.min(4,Math.round((Math.max(...ys)-Math.min(...ys)+1)*.03))));}
  host.dataset.missing=missing.join("、");recipeStatus();
 }
 function recipeStatus(){
- const values=Object.values(recipeBindings()),missing=$("recipe-slots").dataset.missing,linked=$("recipe-linked").checked;
+ const values=Object.values(recipeBindings()),missing=$("recipe-slots").dataset.missing,linked=$("recipe-linked").checked&&!partKind();
  const ready=!missing&&values.every(Boolean)&&new Set(values).size===values.length&&(!linked||p.rigLinks?.length);
  $("recipe-preview-button").disabled=$("recipe-auto-preview").disabled=!ready;
  $("recipe-info").textContent=missing?"不足: "+missing:linked&&!p.rigLinks?.length?"先に親子関係を設定してください。":!ready?"必要な異なる部位を選択してください。":recipeView?"試写中（作品は未変更）":"部位を確認しました。試写できます。";
@@ -468,20 +504,23 @@ function recipeFrame(){
  stopRecipe();if(!recipeView)return;
  const frame=recipeView.compiled.clips[recipeView.name].frames[recipeIndex],count=recipeView.compiled.clips[recipeView.name].frames.length;
  drawPixels($("recipe-canvas"),frame.pixels,Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height)))));
- $("recipe-count").textContent=(recipeView.asset.clips[recipeView.name].label||recipeView.name)+" / "+(recipeIndex+1)+"/"+count+"コマ / "+frame.ms+"ms";
+ const n=drawGaps(document.createElement("canvas"),frame.pixels,false);
+ $("recipe-count").textContent=(recipeView.asset.clips[recipeView.name].label||recipeView.name)+" / "+(recipeIndex+1)+"/"+count+"コマ / "+frame.ms+"ms / すき間 "+n+"画素";
  $("recipe-prev").disabled=recipeIndex===0;$("recipe-next").disabled=recipeIndex===count-1;
 }
 $("recipe-kind").onchange=()=>{invalidateRecipe();renderRecipe();};
+$("recipe-size").onchange=()=>{recipeSizeChosen=true;invalidateRecipe();recipeStatus();};
+$("recipe-tempo").oninput=()=>{$("recipe-tempo-value").textContent=$("recipe-tempo").value+"%";invalidateRecipe();recipeStatus();};
 $("recipe-linked").onchange=()=>{invalidateRecipe();recipeStatus();};
 $("clip-id").addEventListener("input",()=>{invalidateRecipe();recipeStatus();});
 function prepareRecipe(autoName){
  invalidateRecipe();if(!allowShapeExit()||!workspaceIdle())return;
  try{
-  const kind=$("recipe-kind").value;
+  const part=partKind(),kind=part??$("recipe-kind").value,bindings=recipeBindings();
   let name,label;
   if(!autoName)({id:name,label}=L.newName(p,"clip",$("clip-id").value));
   else{name=kind;for(let i=2;Object.hasOwn(p.clips,name);i++)name=kind+"-"+i;}
-  const q=L.renameClip(PuppetRig.recipe(p,kind,recipeBindings(),name,$("recipe-linked").checked),name,label);
+  const q=L.renameClip(part?L.template(p,bindings.part,part,name):PuppetRig.recipe(p,kind,bindings,name,$("recipe-linked").checked,{size:Number($("recipe-size").value),tempo:Number($("recipe-tempo").value)}),name,label);
   const portable=L.compile(q);recipeView={source:p,asset:q,portable,compiled:E.compile(portable),name};recipeIndex=0;
   $("recipe-preview").hidden=false;recipeFrame();recipeStatus();
  }catch(e){$("recipe-info").textContent="試写拒否: "+T(e);}

@@ -48,7 +48,7 @@ test("a motion can be removed unless it is the last one",()=>{
 });
 test("every expected error of the editors has a Japanese message",()=>{
  const missing=[];let count=0;
- for(const f of ["core","layers","rig","proposal","png","draft","shape-draft","checkpoint","gif","animation-request","image-link"]){
+ for(const f of ["core","layers","rig","weld","proposal","png","draft","shape-draft","checkpoint","gif","animation-request","image-link"]){
   const source=fs.readFileSync(path.join(__dirname,"../src",f+".js"),"utf8");
   // Literal messages, including both branches of a conditional argument.
   for(const [,args] of source.matchAll(/(?:fail|Error)\(([^;]*?)\)[;}]/g))for(const [,text] of args.matchAll(/"([^"]{6,})"/g)){if(text.startsWith("+"))continue;count++;if(!["","x","1,2","x (y)","x / y"].some(tail=>M.known(text+tail)))missing.push(f+": "+text);}

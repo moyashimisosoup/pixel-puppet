@@ -16,6 +16,6 @@ rigLinks is an optional array of [childId,parentId] pairs, max one per child, va
 ## E23a optional clip generation
 See LINKED_MOTION.md. generation is validated authoring-only metadata: method, space, sources, params, optional edited boolean. Method-specific bounds and historical parent-link validation apply. Source names and layer IDs are historical labels; they do not create live dependencies. No metadata enters v1 output.
 
-E23b adds method recipe, sources empty, params {kind,bindings,links}. Bindings are historical semantic slot-to-layer IDs; links are the exact graph baked at generation (empty means local). Recipe clips are otherwise ordinary v2 clips.
+E23b adds method recipe, sources empty, params {kind,bindings,links}. Bindings are historical semantic slot-to-layer IDs; links are the exact graph baked at generation (empty means local). Recipe clips are otherwise ordinary v2 clips. Recipes made with options also record integer params size (1-4) and tempo (50-200), always both; older versions of the tool reject assets that contain them.
 
 Optional `label` on a layer or clip is a display name (1-40 characters, trimmed, no control characters). IDs stay the keys for poses, links, proposals and v1; `label` is never written to v1. See [MOTION_EDITING.md](MOTION_EDITING.md).

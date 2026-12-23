@@ -27,7 +27,7 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - v2復元、組込v1、シートPNG/JSONを出力。未実装・制約は仕様書参照。
 
 ## E3e 制作ワークフロー・E4導入準備（実験）
-- 描画から動作制作へ直接転送、前後コマ差分、部位形状、簡単な動作テンプレート。
+- 描画から動作制作へ直接転送、前後コマ差分、部位形状、簡単な動作テンプレート。継ぎ目の下地とすき間の表示。
 - [連携ガイド](docs/INTEGRATION_GUIDE.md)・`node tools/build-consumer.cjs NEW_OUTPUT_DIR` で固定commit・SHA-256付き独立評価パッケージ。正式配布ではない。
 
 ## E4–E6 共通利用（評価）

@@ -103,7 +103,8 @@ function validateGeneration(g){
   if(g.space!=="baked"||g.sources.length!==1||!keys(a,["links","confirmedUnknown"])||typeof a.confirmedUnknown!=="boolean"||!Array.isArray(a.links)||!a.links.length||a.links.length>32||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid rig generation");
   const historical=[...new Set(a.links.flat())].map(id=>({id}));validateRigLinks(historical,a.links);
  }else if(g.method==="recipe"){
-  if(g.sources.length||!keys(a,["kind","bindings","links"])||!obj(a.bindings)||!Array.isArray(a.links)||a.links.length>31||g.space!==(a.links.length?"baked":"local"))fail("invalid recipe generation");
+  const tuned=own(a,"size")||own(a,"tempo");
+  if(g.sources.length||!keys(a,["kind","bindings","links",...(tuned?["size","tempo"]:[])])||(tuned&&(!int(a.size,1,4)||!int(a.tempo,50,200)))||!obj(a.bindings)||!Array.isArray(a.links)||a.links.length>31||g.space!==(a.links.length?"baked":"local"))fail("invalid recipe generation");
   const slots=recipeSpec(a.kind).map(s=>s.slot);
   if(!keys(a.bindings,slots)||!Object.values(a.bindings).every(id)||new Set(Object.values(a.bindings)).size!==slots.length||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid recipe bindings");
   if(a.links.length)validateRigLinks([...new Set(a.links.flat())].map(id=>({id})),a.links);

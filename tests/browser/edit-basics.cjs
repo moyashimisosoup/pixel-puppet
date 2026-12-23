@@ -31,7 +31,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
 
   // Removing a used part lists the effect, can be cancelled, keeps the original and is fully undone.
   const before=await asset();await $("layer").selectOption("face");
-  const text=await answer(false,()=>$("remove-layer").click());assert.match(text,/「かお」を削除しますか.*\n動きがなくなる動作: おどろく（1コマ）\n解除する親子設定: 2件/);assert.deepEqual(await asset(),before);
+  const text=await answer(false,()=>$("remove-layer").click());assert.match(text,/「かお」を削除しますか.*\n動きがなくなる動作: おどろく（5コマ）\n解除する親子設定: 2件/);assert.deepEqual(await asset(),before);
   await answer(true,()=>$("remove-layer").click());await status("「かお」を削除しました");
   const after=await asset();assert.deepEqual([after.rows,after.originalHash],[before.rows,before.originalHash]);assert.ok(!after.layers.some(l=>l.id==="face"));
   assert.equal(await puppet.evaluate(()=>{const c=PixelPuppet.compile(PuppetLayers.compile({...p,clips:{rest:{loop:false,returnToBase:true,frames:[{ms:100,poses:{}}]}}}));return c.clips.rest.frames[0].pixels.every((v,i)=>v===c.original[i]);}),true);

@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const helpers=require("./helpers.cjs");
 module.exports=async({puppet,puppetErrors,url,browser})=>{
-  const {readPixel,posePixel,thumbnail}=helpers(puppet);
+  const {partMotion,readPixel,posePixel,thumbnail}=helpers(puppet);
   // Direct draft transfer, shape variants and difference view.
   await puppet.goto(url+"studio/index.html");
   await puppet.locator("#board").focus();await puppet.keyboard.press("ArrowRight");await puppet.keyboard.press("ArrowDown");await puppet.keyboard.press("Space");
@@ -27,7 +27,7 @@ module.exports=async({puppet,puppetErrors,url,browser})=>{
   await puppet.locator("#save-variant").click();assert.equal(await puppet.locator("#shape-dirty").getAttribute("data-dirty"),"false");
   await puppet.locator("#copy-variant").click();assert.equal(await puppet.locator("#shape-dirty").getAttribute("data-dirty"),"true");
   await puppet.locator("#discard-variant").click();assert.equal(await puppet.locator("#shape-dirty").getAttribute("data-dirty"),"false");
-  await puppet.locator("#clip-id").fill("blink");await puppet.locator("#template").selectOption("blink");await puppet.locator("#add-template").click();
+  await partMotion("blink","blink");
   assert.equal(await puppet.locator("#clip").inputValue(),"blink");
   await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,1),[0,0,0,0]);
   await puppet.locator("#onion").check();assert.equal(await puppet.locator("#onion-preview").isVisible(),true);
