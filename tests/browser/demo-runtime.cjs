@@ -72,6 +72,8 @@ module.exports=async({puppet,puppetErrors,url,browserName})=>{
   await puppet.evaluate(()=>window.motionPrefTest.resume().advance(100));
   assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().elapsed),frozen);
   await puppet.emulateMedia({reducedMotion:"no-preference"});
+  // WebKit applies the emulated preference slightly later than Chromium.
+  await puppet.waitForFunction(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches);
   assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().state),"paused");
   await puppet.evaluate(()=>{window.motionPrefTest.resume();});
   assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().state),"playing");
