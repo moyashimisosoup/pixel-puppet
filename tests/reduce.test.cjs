@@ -18,6 +18,11 @@ test("a kept eye and mouth survive at 16, 24 and 32 pixels",()=>{
   assert.deepEqual(kept.rows.map(r=>r.replace(/[^0]/g,"1")),plain.rows.map(r=>r.replace(/[^0]/g,"1")));
  }
 });
+test("eyes and a mouth stay without being marked, and the setting can be turned off",()=>{
+ const dark=p=>{const main=lum(p.palette[indices(p)[16*32+11]]);return indices(p).flatMap((v,i)=>v&&lum(p.palette[v])<main-60?[i%32]:[]);};
+ const o={width:32,height:32,colors:8},on=dark(R.convert([figure()],o)[0]),off=dark(R.convert([figure()],{...o,detail:false})[0]);
+ assert.ok(on.some(x=>x<14)&&on.some(x=>x>=18),String(on));assert.ok(on.length>=off.length);assert.throws(()=>R.convert([figure()],{...o,detail:1}),/invalid conversion options/);
+});
 test("the margin is trimmed, figures stand on one line and share scale and palette",()=>{
  const a=figure(),b=figure({lift:50}),before=a.rgba.slice(),[p,q]=R.convert([a,b],{width:48,height:64,colors:8,margin:2});
  assert.deepEqual(p,q);assert.deepEqual([p.rows.length,p.rows[0].length],[64,48]);

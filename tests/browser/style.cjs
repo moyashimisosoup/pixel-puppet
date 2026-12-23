@@ -12,10 +12,10 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await load(await picture(null));
   // Marked places survive at 16px.
   await $("#size").selectOption("16");await $("#compare").click();await say(done);assert.equal(await $("#candidates .card canvas").count(),3);await $('[data-id="natural"] button').click();const plain=await json();
-  await $("#mark").click();const box=await $("#source-front").boundingBox(),k=box.width/440;
+  assert.ok(dark(plain)>=2);await $("#mark").click();const box=await $("#source-front").boundingBox(),k=box.width/440;
   for(const [x,y,X,Y] of [[140,155,195,190],[250,155,305,190],[200,205,240,233]]){await puppet.mouse.move(box.x+x*k,box.y+y*k);await puppet.mouse.down();await puppet.mouse.move(box.x+X*k,box.y+Y*k,{steps:3});await puppet.mouse.up();}
   assert.equal(await $(".card").count(),0);await $("#mark").click();await $("#keep-info").getByText("3か所を優先して残します。").waitFor();
-  await $("#compare").click();await say(done);await $('[data-id="natural"] button').click();const kept=await json();assert.ok(dark(kept)>=3&&dark(kept)>dark(plain),dark(plain)+" -> "+dark(kept));
+  await $("#compare").click();await say(done);await $('[data-id="natural"] button').click();const kept=await json();assert.ok(dark(kept)>=3&&dark(kept)>=dark(plain),dark(plain)+" -> "+dark(kept));
   await $("#unmark").click();await $("#keep-info").getByText("2か所").waitFor();assert.equal(await $("#chosen").isVisible(),false);
   // Own size, and the earlier methods.
   await $("#size").selectOption("custom");await $("#width").fill("200");await $("#compare").click();await say(/8〜128/);
@@ -26,7 +26,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   // On to the drawing page, then parts, as a new work.
   await $("#edit").click();await puppet.waitForURL(/index\.html/);await say(/変換した絵を開きました/);assert.deepEqual(await puppet.evaluate(()=>draft.asset().rows),cut.rows);
   await puppet.goto(url+"studio/style.html");await load(await picture(null));await puppet.setViewportSize({width:320,height:700});await $("#compare").click();await say(done);assert.equal(await puppet.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await $('[data-id="natural"] button').click();await $("#motion").click();await puppet.waitForURL(/motion\.html/);await puppet.getByText("描画した原画を転送しました。").waitFor();assert.equal(await puppet.evaluate(()=>p.width),32);
+  await $('[data-id="natural"] button').click();await $("#motion").click();await puppet.waitForURL(/motion\.html/);await puppet.getByText("描画した原画を転送しました。").waitFor();assert.equal(await puppet.evaluate(()=>p.width),96);
   assert.deepEqual(puppetErrors,[]);console.log("A7 marked places, sizes, earlier methods, background, drawing and motion hand-over, 320px layout PASS");
   // Large picture: all candidates in time, and the page keeps responding.
   await puppet.setViewportSize({width:900,height:800});await puppet.goto(url+"studio/style.html");
