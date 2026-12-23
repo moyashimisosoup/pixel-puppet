@@ -1,0 +1,19 @@
+描画後の画素: 8
+新規ボタン: 確認ダイアログ: 0
+新規後の画素: 0
+戻すで復帰: 8
+再読込: 警告: 0
+再読込後の画素: 0
+動かす→描くで戻った後の画素: 0
+動作数: 2
+動作採用後の再読込: 警告: 0
+再読込後: practice 動作1
+MotionでCtrl+Z: 履歴: [2,2]
+Spaceで再生: [false,false]
+姿勢入力→別コマ→戻る: dx: 0
+動作の削除/改名・部位の削除に当たるボタン: ["削除","名前を自動で付けて試写"]
+日本語の動作名: 操作拒否: 動作名が不正または重複
+日本語の部位名: 操作拒否: invalid mask or layer name
+画面外へ移動: 操作拒否: layer coordinate out of bounds
+保存容量 4MB+4MB: 2件目で QuotaExceededError
+ライブラリ: 編集して登録し直した後の件数: 2 件 / 名前 practice-cat,practice-cat
