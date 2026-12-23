@@ -57,6 +57,8 @@ WebKit に `ImageDecoder` がない場合は、GIF のブラウザでの復号�
 
 `weld` では、下地の比較と採用、すき間の印、レシピの大きさとテンポを確かめます。計算部分の試験は `tests/weld.test.cjs` にあります。
 
+`library-storage` では、ライブラリの引き継ぎ、4 MiB を超える保存、別タブとの競合、容量不足を確かめます。
+
 ## C08 素材の再生成
 
 `node tools/build-fixture.cjs <新しいファイル>` で書き出します。既存のファイルは上書きしません。

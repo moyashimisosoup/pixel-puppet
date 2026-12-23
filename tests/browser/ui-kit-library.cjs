@@ -4,6 +4,7 @@ const fs=require("node:fs");
 const core=require("../../src/core.js");
 const L=require("../../src/layers.js");
 module.exports=async({puppet,puppetErrors,url})=>{
+  const stored=()=>puppet.evaluate(async()=>(await (await PuppetLibraryStore.open()).read()).registry);
   await puppet.goto(url+"examples/ui-kit.html");
   await puppet.locator("#frame-info").getByText("40 × 12 px").waitFor();
   const corners=()=>puppet.locator("#frame").evaluate(c=>{const ctx=c.getContext("2d");return [[0,0],[c.width-1,0],[0,c.height-1],[c.width-1,c.height-1],[1,0]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));});
@@ -35,7 +36,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   puppet.once("dialog",d=>d.accept());await puppet.locator("#send-library").click();await puppet.getByText(/検証済み .*登録ボタン/).waitFor();
   await puppet.locator("#local-name").fill("ハート改");await puppet.locator("#local-add").click();await puppet.getByText("新規素材を登録しました",{exact:true}).waitFor();
   assert.equal(await puppet.locator("#local-assets .local-card").count(),3);
-  const q=await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"library"));assert.equal(q.entries[0].name,"ハート");assert.equal(q.entries[2].name,"ハート改");assert.notEqual(q.entries[0].key,q.entries[2].key);
+  const q=await stored();assert.equal(q.entries[0].name,"ハート");assert.equal(q.entries[2].name,"ハート改");assert.notEqual(q.entries[0].key,q.entries[2].key);
   await puppet.locator("#local-file").setInputFiles({name:"bad.json",mimeType:"application/json",buffer:Buffer.from('{"version":2}')});await puppet.getByText(/取込拒否/).waitFor();assert.equal(await puppet.locator("#local-add").isDisabled(),true);
   puppet.once("dialog",d=>d.accept());await puppet.locator("#local-assets .local-card").last().getByRole("button",{name:"削除"}).click();
   await puppet.locator("#local-status").getByText("2 / 2素材",{exact:true}).waitFor();
@@ -45,7 +46,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   const metadataCard=puppet.locator("#local-assets .local-card").first();
   await metadataCard.locator("summary").click();await metadataCard.getByLabel("素材名").fill("新ハート");
   await metadataCard.getByLabel("タグ").fill("赤,新");await metadataCard.getByRole("button",{name:"素材情報を保存"}).click();await puppet.getByText("素材情報を保存しました",{exact:true}).waitFor();
-  const updated=await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"library"));assert.equal(updated.entries[0].name,"新ハート");assert.deepEqual(updated.entries[0].asset,q.entries[0].asset);
+  const updated=await stored();assert.equal(updated.entries[0].name,"新ハート");assert.deepEqual(updated.entries[0].asset,q.entries[0].asset);
   await puppet.locator("#local-search").fill("no match");
   const backupDl=puppet.waitForEvent("download");await puppet.locator("#backup-export").click();const backupBytes=fs.readFileSync(await (await backupDl).path()),backup=JSON.parse(backupBytes);
   assert.equal(backup.registry.entries.length,2);assert.deepEqual(backup.registry,updated);
@@ -55,13 +56,13 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.locator("#local-search").fill("");
   puppet.once("dialog",d=>d.accept());await puppet.locator("#local-assets .local-card").last().getByRole("button",{name:"削除"}).click();await puppet.locator("#local-status").getByText("1 / 1素材",{exact:true}).waitFor();
   puppet.once("dialog",d=>d.accept());await puppet.locator("#backup-file").setInputFiles({name:"backup.json",mimeType:"application/json",buffer:backupBytes});await puppet.getByText("1素材を追加復元しました",{exact:true}).waitFor();
-  assert.deepEqual(await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"library")),updated);
+  assert.deepEqual(await stored(),updated);
   await puppet.locator("#backup-file").setInputFiles({name:"backup.json",mimeType:"application/json",buffer:backupBytes});await puppet.getByText("追加0素材 / 既存 2素材をスキップ",{exact:true}).waitFor();
   const conflict=JSON.parse(backupBytes);conflict.registry.entries[0].name="conflict";
   await puppet.locator("#backup-file").setInputFiles({name:"conflict.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(conflict))});await puppet.getByText(/処理拒否: 同一ID/).waitFor();
   const corrupt=JSON.parse(backupBytes);corrupt.registry.entries[0].asset.originalHash="sha256:"+"0".repeat(64);
-  await puppet.locator("#backup-file").setInputFiles({name:"corrupt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(corrupt))});await puppet.getByText(/処理拒否: original hash mismatch/).waitFor();
-  assert.deepEqual(await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"library")),updated);
+  await puppet.locator("#backup-file").setInputFiles({name:"corrupt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(corrupt))});await puppet.getByText(/処理拒否: 原画/).waitFor();
+  assert.deepEqual(await stored(),updated);
   assert.deepEqual(puppetErrors,[]);
   assert.equal((await require("../../tools/runtime-pack.cjs").verify(pack)).length,2);
   console.log("E12 portable workspace, metadata, full backup merge, conflict/corrupt rejection and runtime manifest hashes PASS");
