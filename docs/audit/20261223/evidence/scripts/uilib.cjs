@@ -1,0 +1,5 @@
+const {chromium}=require("playwright"),http=require("http"),fs=require("fs"),path=require("path");const root="D:/dev/pixel-puppet";
+exports.run=async(fn)=>{const s=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(new URL(q.url,"http://x").pathname));try{if(fs.statSync(f).isDirectory())f=path.join(f,"index.html");const d=fs.readFileSync(f);r.writeHead(200,{"Content-Type":({".html":"text/html",".js":"text/javascript",".css":"text/css"})[path.extname(f)]||"application/octet-stream"});r.end(d);}catch{r.writeHead(404).end();}});await new Promise(r=>s.listen(0,"127.0.0.1",r));const b=await chromium.launch();const log=(k,v)=>console.log(k+": "+(typeof v==="string"?v:JSON.stringify(v)));
+try{await fn(b,"http://127.0.0.1:"+s.address().port+"/",log);}catch(e){console.log("ERR",e.message.slice(0,600));}finally{await b.close();s.closeAllConnections();s.close();}};
+exports.out=path.join(__dirname,"ui")+"/";
+exports.mobile={viewport:{width:390,height:844},hasTouch:true,isMobile:true};
