@@ -8,11 +8,14 @@ const when=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",
  * legacy(): older explicit saves as [{title,data}]. The originals are only read.
  */
 function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,message,skipRestore=false}){
- const $=id=>document.getElementById(id),tabKey="pixel-puppet:work:"+kind,panel=$("resume-panel"),list=$("resume-work"),versions=$("resume-version");
+ const $=id=>document.getElementById(id),tabKey="pixel-puppet:work:"+kind,list=$("resume-work"),versions=$("resume-version");
  const store=S.open();store.catch(()=>{});
  const remembered=(()=>{try{return sessionStorage.getItem(tabKey);}catch{return null;}})();
  const remember=id=>{try{if(id)sessionStorage.setItem(tabKey,id);else sessionStorage.removeItem(tabKey);}catch{/* 記憶できない環境では一覧から開ける */}};
  let works=[];
+ // Not <details>: Chromium sometimes keeps its content hidden after a script opens it.
+ const show=open=>{$("resume-body").hidden=!open;$("resume-toggle").setAttribute("aria-expanded",String(open));};
+ $("resume-toggle").onclick=()=>show($("resume-body").hidden);
  function state(name,text){const el=$("autosave-status");el.dataset.state=name;el.textContent=text;}
  function onState(name,info){
   if(name==="idle"){state(name,"変更すると自動で保存します");refresh();}
@@ -86,7 +89,7 @@ function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,messa
    }
   }catch{message("前回の続きを開けませんでした。保存したデータは残っています。");}
   await refresh();
-  if(works.length&&!auto.current().id&&!skipRestore)panel.open=true;
+  if(works.length&&!auto.current().id&&!skipRestore)show(true);
  })();
  if(skipRestore)remember(null);
  return Object.freeze({notify:auto.notify,flush:auto.flush,detach:auto.detach,started});

@@ -31,7 +31,7 @@ module.exports=async({puppet,url,browser})=>{
   puppet.once("dialog",d=>d.dismiss());await puppet.locator("#new").click();assert.deepEqual(await readPixel(0,0),INK);
   puppet.once("dialog",d=>d.accept());await puppet.locator("#new").click();assert.deepEqual(await readPixel(0,0),NONE);
   let asked=0;const ask=d=>{asked++;d.accept();};puppet.on("dialog",ask);await puppet.locator("#new").click();puppet.off("dialog",ask);assert.equal(asked,0);
-  await puppet.locator("#resume-panel summary").click();await puppet.locator("#resume-open").click();await puppet.getByText("保存した作品を開きました。").waitFor();assert.deepEqual(await readPixel(0,0),INK);
+  await puppet.locator("#resume-toggle").click();await puppet.locator("#resume-open").click();await puppet.getByText("保存した作品を開きました。").waitFor();assert.deepEqual(await readPixel(0,0),INK);
   // Five versions remain, and an older one can be opened again.
   for(let y=1;y<=6;y++){await puppet.locator("#board").focus();await puppet.keyboard.press("ArrowDown");await puppet.keyboard.press("Space");await saved();}
   await puppet.waitForFunction(()=>document.querySelectorAll("#resume-version option").length===5);
@@ -44,7 +44,7 @@ module.exports=async({puppet,url,browser})=>{
   const other=await puppet.context().newPage();
   try{
    const id=await puppet.evaluate(()=>sessionStorage.getItem("pixel-puppet:work:drawing"));assert.ok(id);
-   await other.goto(drawing);assert.equal(await other.locator("#resume-panel").evaluate(e=>e.open),true);
+   await other.goto(drawing);assert.equal(await other.locator("#resume-body").evaluate(e=>!e.hidden),true);
    await other.evaluate(v=>sessionStorage.setItem("pixel-puppet:work:drawing",v),id);await other.reload();await restored(other);
    await puppet.locator("#flip-x").click();await saved();
    await other.locator("#flip-y").click();await other.getByText(/別の作品として保存しました/).waitFor();
@@ -52,7 +52,7 @@ module.exports=async({puppet,url,browser})=>{
    assert.equal(stored.length,2);assert.notEqual(stored[0][1],stored[1][1]);
    const [x,y]=[15,0],live=await readPixel(x,y);await puppet.reload();await restored(puppet);assert.deepEqual(await readPixel(x,y),live);assert.deepEqual(live,INK);
   }finally{await other.close();}
-  puppet.once("dialog",d=>d.accept());await puppet.locator("#resume-panel summary").click();await puppet.locator("#resume-delete").click();await puppet.getByText("保存した作品を削除しました。").waitFor();
+  puppet.once("dialog",d=>d.accept());await puppet.locator("#resume-toggle").click();await puppet.locator("#resume-delete").click();await puppet.getByText("保存した作品を削除しました。").waitFor();
   await puppet.waitForFunction(()=>document.querySelectorAll("#resume-work option").length===1);
   // Storage errors are shown in Japanese and keep the leave guard on.
   await puppet.evaluate(()=>{window.realPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=()=>{throw new DOMException("full","QuotaExceededError");};});
