@@ -1,5 +1,5 @@
 /* E20 authoring-only integer parent/child transform baking. No third-party code. */
-(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("./layers.js"));else root.PuppetRig=factory(root.PuppetLayers);})(globalThis,function(L){
+(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("./layers.js"),require("./weld.js"));else root.PuppetRig=factory(root.PuppetLayers,root.PuppetWeld);})(globalThis,function(L,W){
 "use strict";
 const fail=m=>{throw Error(m);},own=(o,k)=>Object.hasOwn(o,k);
 const id=s=>typeof s==="string"&&/^[a-z][a-z0-9_-]{0,39}$/.test(s)&&!["constructor","prototype","__proto__"].includes(s);
@@ -36,8 +36,35 @@ function bake(p,source,name,links,allowUnknown=false){
  // Existing compiler remains authoritative for bounds, locks, terminal and budget.
  L.compile(q);return q;
 }
-// Build a separate candidate; scratch clips never enter the saved asset.
-function recipe(p,kind,bindings,name,linked=false){
+// Frames for a chosen size. Shapes marked optional add in-between pictures when the part has them.
+function tunedFrames(kind,size,shape){
+ const steps=Array.from({length:size-1},(_,i)=>i+1),rest=ms=>({ms,poses:{}}),pose=(ms,poses)=>({ms,poses});
+ if(kind==="breath"){
+  const at=(ms,dy,name)=>pose(ms,{body:{...(dy?{dy:-dy}:{}),...shape("body",name)}});
+  return [rest(500),at(140,0,"inhale"),...steps.map(k=>at(100,k,"inhale")),at(420,size,"full"),at(140,size,"inhale"),...steps.slice().reverse().map(k=>at(100,k,"inhale")),at(140,0,"inhale"),rest(400)];
+ }
+ if(kind==="surprise"){
+  const at=(ms,dy,dx)=>pose(ms,{head:{dy:-dy},...(dx?{tail:{dx}}:{})});
+  return [rest(160),...steps.map(k=>at(40,k,0)),at(80,size,0),at(80,size,-1),at(80,size,1),at(80,size,-1),at(240,size,0),...steps.slice().reverse().map(k=>at(60,k,0)),rest(300)];
+ }
+ const foot=(slot,ms,name)=>pose(ms,{[slot]:{...(name==="step"&&size>1?{dy:1-size}:{}),...shape(slot,name)}});
+ const step=slot=>[foot(slot,80,"lift"),foot(slot,120,"step"),foot(slot,80,"lift")];
+ return [rest(100),...step("left"),rest(100),...step("right"),rest(100)];
+}
+// Joins neighbors that show the same poses, such as in-betweens of a part without the optional shape.
+function join(frames){
+ const out=[];
+ for(const f of frames){
+  const poses=Object.fromEntries(Object.entries(f.poses).filter(([,t])=>Object.keys(t).length)),last=out.at(-1);
+  if(last&&JSON.stringify(last.poses)===JSON.stringify(poses))last.ms+=f.ms;else out.push({ms:f.ms,poses});
+ }
+ return out;
+}
+/*
+ * Build a separate candidate; scratch clips never enter the saved asset.
+ * options {size:1..4,tempo:50..200} selects the smoother frames; without options the result is the original recipe.
+ */
+function recipe(p,kind,bindings,name,linked=false,options){
  L.compile(p);
  if(!id(name)||own(p.clips,name)||typeof linked!=="boolean")fail("invalid or duplicate recipe name");
  const spec=L.recipeSpec(kind);
@@ -63,11 +90,22 @@ function recipe(p,kind,bindings,name,linked=false){
  else if(kind==="walk")cl=one([rest(120),pose(140,"left",{variant:"step"}),rest(120),pose(140,"right",{variant:"step"}),rest(120)],true,true);
  else if(kind==="stretch")cl=one([rest(200),pose(800,"body",{variant:"stretch"}),rest(300)]);
  else if(kind==="poke")cl=one([rest(250),pose(180,"head",{variant:"poke"}),rest(350)]);
- const generation={method:"recipe",space:"local",sources:[],params:{kind,bindings:clone(bindings),links:[]}};
+ let tuning={};
+ if(options!==undefined){
+  const {size=1,tempo=100}=options;
+  if(![1,2,3,4].includes(size)||!Number.isInteger(tempo)||tempo<50||tempo>200)fail("invalid recipe size or tempo");
+  if(["breath","surprise","walk"].includes(kind)){
+   const shape=(slot,name)=>own(p.layers.find(l=>l.id===bindings[slot]).variants||{},name)?{variant:name}:{};
+   cl={...cl,frames:join(tunedFrames(kind,size,shape)).map(f=>({ms:f.ms,poses:Object.fromEntries(Object.entries(f.poses).map(([slot,t])=>[bindings[slot],t]))}))};
+  }
+  cl={...cl,frames:cl.frames.map(f=>({...f,ms:Math.max(16,Math.min(10000,Math.round(f.ms*100/tempo)))}))};
+  tuning={size,tempo};
+ }
+ const generation={method:"recipe",space:"local",sources:[],params:{kind,bindings:clone(bindings),links:[],...tuning}};
  q.clips["recipe-local"]={...cl,generation};L.compile(q);
  if(linked){q=bake(q,"recipe-local","recipe-baked",links);cl=q.clips["recipe-baked"];}
  const result=clone(p);
- result.clips[name]={...clone(cl),generation:{...generation,space:linked?"baked":"local",params:{kind,bindings:clone(bindings),links}}};
+ result.clips[name]={...clone(cl),generation:{...generation,space:linked?"baked":"local",params:{kind,bindings:clone(bindings),links,...tuning}}};
  L.compile(result);return result;
 }
 // Original synthetic teaching sprite. No external artwork or consumer assets.
@@ -76,7 +114,7 @@ function practice(){
  const part=(id,role,anchor,pixels,variants={})=>{for(const [x,y,c] of pixels){if(rows[y][x]!=="0")fail("practice parts overlap");rows[y][x]=String(c);}parts.push({id,role,anchor,pixels,variants});};
  const rect=(x,y,width,height,c)=>Array.from({length:width*height},(_,i)=>[x+i%width,y+Math.floor(i/width),c]);
  const body=[...rect(5,8,6,3,1),...rect(6,11,4,1,1)];
- part("torso","body",[8,10],body,{stretch:[...rect(4,9,8,2,1),...rect(5,11,6,1,1)]});
+ part("torso","body",[8,10],body,{stretch:[...rect(4,9,8,2,1),...rect(5,11,6,1,1)],inhale:[...body,[4,9,1]],full:[...body,[4,9,1],[4,10,1],[11,9,1]]});
  const eyes=[[5,5,2],[6,5,2],[9,5,2],[10,5,2]];
  const eyeKeys=new Set(eyes.map(([x,y])=>x+","+y));
  const head=[...rect(4,4,8,4,1).filter(([x,y])=>!eyeKeys.has(x+","+y)),[4,2,1],[4,3,1],[5,3,1],[10,3,1],[11,3,1],[11,2,1],[12,4,1],[7,6,3]];
@@ -85,10 +123,13 @@ function practice(){
  part("face","head",[8,6],headPixels,{poke:headPixels.map(([x,y,c])=>[x+(x>=10?1:0),y,c])});
  part("gaze","eyes",[8,5],eyes,{closed:[[5,5,3],[6,5,3],[9,5,3],[10,5,3]]});
  part("tail-tip","tail",[11,10],[[11,10,1],[12,10,1],[13,9,1],[13,8,1]]);
- part("paw-a","foot",[6,12],[[5,12,1],[6,12,1]],{step:[[5,11,1],[6,11,1],[5,12,1]]});
- part("paw-b","foot",[10,12],[[9,12,1],[10,12,1]],{step:[[9,11,1],[10,11,1],[10,12,1]]});
+ part("paw-a","foot",[6,12],[[5,12,1],[6,12,1]],{step:[[5,11,1],[6,11,1],[5,12,1]],lift:[[5,11,1],[5,12,1],[6,12,1]]});
+ part("paw-b","foot",[10,12],[[9,12,1],[10,12,1]],{step:[[9,11,1],[10,11,1],[10,12,1]],lift:[[10,11,1],[9,12,1],[10,12,1]]});
  let p=L.migrate({version:1,width:w,height:h,palette:["#00000000","#34493fff","#dce9d2ff","#b88360ff"],rows:rows.map(r=>r.join("")),parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:500,ops:[]}]}}},"practice-cat");
  for(const l of parts){p=L.cut(p,l.id,l.pixels.map(([x,y])=>y*w+x),l.anchor,l.role);for(const [name,pixels] of Object.entries(l.variants))p=L.setVariant(p,l.id,name,pixels);}
+ for(const [id,text] of [["torso","からだ"],["face","かお"],["gaze","目"],["tail-tip","しっぽ"],["paw-a","左足"],["paw-b","右足"]])p=L.renameLayer(p,id,text);
+ // Paws end in the air, so an underlay there would hide the lifted step.
+ p=W.plan(p,{radius:1,layerIds:["torso","face","gaze","tail-tip"]}).asset;
  return L.setRigLinks(p,[["face","torso"],["gaze","face"],["tail-tip","torso"]]);
 }
 return Object.freeze({bake,recipe,practice});

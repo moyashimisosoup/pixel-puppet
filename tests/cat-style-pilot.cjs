@@ -1,10 +1,10 @@
 "use strict";
 // Actual public cat source files read only from the already pinned CI checkout.
-const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os"),http=require("node:http"),crypto=require("node:crypto");
+const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os"),crypto=require("node:crypto");
 const consumer=path.resolve(process.argv[2]||".something-cat-check"),temp=fs.mkdtempSync(path.join(os.tmpdir(),"pixel-style-")),stage=path.join(temp,"web");
 require("../tools/stage-web.cjs").build(stage);
 const front=path.join(consumer,"assets/cat.webp"),rear=path.join(consumer,"assets/cat-rear.webp"),hash=p=>crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex"),before=[hash(front),hash(rear)];
-const server=http.createServer((req,res)=>{try{const f=path.resolve(stage,"."+new URL(req.url,"http://localhost").pathname);if(!f.startsWith(stage+path.sep))throw Error("invalid path");res.writeHead(200,{"Content-Type":f.endsWith(".js")?"text/javascript":f.endsWith(".css")?"text/css":"text/html"});res.end(fs.readFileSync(f));}catch(e){res.writeHead(404).end();}});
+const server=require("./static-server.cjs")(stage);
 (async()=>{let browser;try{
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const url="http://127.0.0.1:"+server.address().port+"/";
  browser=await chromium.launch({headless:true});const page=await browser.newPage({acceptDownloads:true,viewport:{width:1000,height:1000}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{try{const f=path.resolve(stage,"."+ne
  await page.locator('[data-id="detail"] button').click();const detailDl=page.waitForEvent("download");await page.locator("#save-json").click();const detail=JSON.parse(fs.readFileSync(await (await detailDl).path(),"utf8"));assert.equal(detail.width,64);assert.equal(detail.rows[0],"0".repeat(64));assert.ok(detail.rows.some(r=>/[^0]/.test(r)));
  await page.locator("#pose").selectOption("1");const rearDl=page.waitForEvent("download");await page.locator("#save-json").click();const detailRear=JSON.parse(fs.readFileSync(await (await rearDl).path(),"utf8"));assert.deepEqual(detail.palette,detailRear.palette);
  if(evidence){fs.writeFileSync(path.join(evidence,"cat-front-detail-64.puppet.json"),JSON.stringify(detail));fs.writeFileSync(path.join(evidence,"cat-rear-detail-64.puppet.json"),JSON.stringify(detailRear));}
- await page.locator("#pose").selectOption("0");page.on("dialog",d=>d.accept());await page.locator("#motion").click();await page.waitForURL("**/studio/motion.html");await page.getByText("描画した原画を転送しました。",{exact:true}).waitFor();const motionDl=page.waitForEvent("download");await page.locator("#save-v1").click();const moved=JSON.parse(fs.readFileSync(await (await motionDl).path(),"utf8"));assert.deepEqual(moved.rows,detail.rows);assert.deepEqual(moved.palette,detail.palette);
+ await page.locator("#pose").selectOption("0");page.on("dialog",d=>d.accept());await page.locator("#motion").click();await page.waitForURL("**/studio/motion.html");await page.getByText("描画した原画を転送しました。",{exact:true}).waitFor();await page.locator('[data-tab="export"]').click();await page.getByText("アプリに組み込む").click();const motionDl=page.waitForEvent("download");await page.locator("#save-v1").click();const moved=JSON.parse(fs.readFileSync(await (await motionDl).path(),"utf8"));assert.deepEqual(moved.rows,detail.rows);assert.deepEqual(moved.palette,detail.palette);
  assert.deepEqual([hash(front),hash(rear)],before);assert.deepEqual(errors,[]);
  console.log("E30a actual APP-041 front/rear WebP, eight paired styles, common palette, native preview, opt-in matte, exact Motion Studio handoff, 320px layout, original bytes unchanged PASS");
  }finally{await browser?.close();await new Promise(r=>server.close(r));fs.rmSync(temp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
