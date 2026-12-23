@@ -19,5 +19,5 @@
  $("apply").onclick=()=>{try{apply(JSON.parse($("project").value));}catch(e){$("status").textContent="検証失敗: "+e.message;}};
  $("reset").onclick=()=>{$("project").value=JSON.stringify(original,null,2);apply(original);};
  $("save").onclick=()=>{try{const p=JSON.parse($("project").value);E.compile(p);download(new Blob([JSON.stringify(p,null,2)],{type:"application/json"}),"project.json");}catch(e){$("status").textContent="検証失敗: "+e.message;}};
- $("export").onclick=()=>{const a=E.atlas(compiled),c=document.createElement("canvas");draw(c,a.pixels,a.width,a.height,compiled.palette);c.toBlob(b=>{if(b)download(b,"sprites.png");},"image/png");download(new Blob([JSON.stringify(a.metadata,null,2)],{type:"application/json"}),"sprites.json");};
+ $("export").onclick=()=>{const a=E.atlas(compiled),c=document.createElement("canvas");draw(c,a.pixels,a.width,a.height,compiled.palette);c.toBlob(b=>{if(b)download(b,"sprites.png");/* WebKit drops one of two back-to-back downloads. */setTimeout(()=>download(new Blob([JSON.stringify(a.metadata,null,2)],{type:"application/json"}),"sprites.json"),400);},"image/png");};
 })();
