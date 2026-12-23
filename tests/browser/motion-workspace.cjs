@@ -2,6 +2,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 module.exports=async({puppet,puppetErrors,url})=>{
+  const {saved}=require("./helpers.cjs")(puppet);
   // E10: full motion session is separate from the old committed asset slot.
   await puppet.goto(url+"studio/motion.html");
   const wboard=puppet.locator("#mask-board"),wb=await wboard.boundingBox();
@@ -20,11 +21,11 @@ module.exports=async({puppet,puppetErrors,url})=>{
   assert.match(storedWork.asset.originalHash,/^sha256:[a-f0-9]{64}$/);
   assert.ok(storedWork.undo.concat(storedWork.redo).every(x=>/^sha256:[a-f0-9]{64}$/.test(x.originalHash)));
   const workDl=puppet.waitForEvent("download");await puppet.locator("#workspace-export").click();const workBytes=fs.readFileSync(await (await workDl).path());assert.equal(JSON.parse(workBytes).workspace.shape.raw,"[[1,1,");
-  await puppet.locator("#discard-variant").click();await puppet.reload();
+  await puppet.locator("#discard-variant").click();await saved();await puppet.reload();
   puppet.once("dialog",d=>d.accept());await puppet.locator("#workspace-file").setInputFiles({name:"workspace.json",mimeType:"application/json",buffer:workBytes});
   await puppet.getByText(/制作セッションを復元しました/).waitFor();
   assert.equal(await puppet.locator("#variant-data").inputValue(),"[[1,1,");
-  await puppet.locator("#discard-variant").click();await puppet.reload();
+  await puppet.locator("#discard-variant").click();await saved();await puppet.reload();
   await puppet.locator("#workspace-load").click();await puppet.getByText(/制作セッションを復元しました/).waitFor();
   assert.equal(await puppet.locator("#layer").inputValue(),"ear");assert.equal(await puppet.locator("#clip").inputValue(),"wave");
   assert.equal(await puppet.locator("#frames button").nth(1).getAttribute("aria-pressed"),"true");

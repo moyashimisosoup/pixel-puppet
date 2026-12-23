@@ -51,7 +51,8 @@ module.exports=async({puppet,puppetErrors,url,browser})=>{
   await puppet.reload();await puppet.locator("#checkpoint-load").click();await puppet.getByText("端末の動作素材を復元しました").waitFor();
   await puppet.locator("#clip").selectOption("blink");await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,1),[0,0,0,0]);
   await puppet.locator("#checkpoint-clear").click();await puppet.locator("#checkpoint-load").click();await puppet.getByText(/保存された動作素材がありません/).waitFor();
-  await puppet.goto(url+"studio/index.html");await puppet.locator("#board").focus();await puppet.keyboard.press("Space");
+  await puppet.goto(url+"studio/index.html");await puppet.getByText("前回の続きを開きました。").waitFor();puppet.once("dialog",d=>d.accept());await puppet.locator("#new").click();
+  await puppet.locator("#board").focus();await puppet.keyboard.press("Space");
   await puppet.locator("#checkpoint-save").click();await puppet.getByText("下書きを端末に保存しました").waitFor();
   await puppet.reload();await puppet.locator("#checkpoint-load").click();await puppet.getByText("端末の下書きを復元しました").waitFor();assert.deepEqual(await readPixel(0,0),[40,59,54,255]);
   await puppet.locator("#checkpoint-clear").click();await puppet.locator("#checkpoint-load").click();await puppet.getByText(/保存された下書きがありません/).waitFor();
