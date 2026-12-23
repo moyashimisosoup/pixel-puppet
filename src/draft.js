@@ -20,9 +20,9 @@ function decode(s){
  return {width:c.width,height:c.height,palette:c.palette,pixels:c.original};
 }
 function create(w=16,h=16){
- let s=blank(w,h),undo=[],redo=[],pending=null;
+ let s=blank(w,h),undo=[],redo=[],pending=null,revision=0;
  function ready(){if(pending)fail("finish stroke first");}
- function remember(before){undo.push(before);if(undo.length>64)undo.shift();redo=[];}
+ function remember(before){undo.push(before);if(undo.length>64)undo.shift();redo=[];revision++;}
  function equal(a,b){return a.width===b.width&&a.height===b.height&&a.palette.join()===b.palette.join()&&a.pixels.every((v,i)=>v===b.pixels[i]);}
  function transact(f){ready();const before=copy(s);try{f();}catch(e){s=before;throw e;}if(!equal(before,s))remember(before);}
  function coord(x,y){if(!int(x,0,s.width-1)||!int(y,0,s.height-1))fail("coordinate out of bounds");return y*s.width+x;}
@@ -35,13 +35,15 @@ function create(w=16,h=16){
  const api={
  snapshot(){return copy(s);},
  history(){return {undo:undo.length,redo:redo.length,stroke:!!pending};},
+ // Changes whenever the drawing or its history changes. Never decreases.
+ revision(){return revision;},
  workspace(){ready();return {version:1,current:encode(s),undo:undo.map(encode),redo:redo.map(encode)};},
  restoreWorkspace(v){
   ready();
   if(!exact(v,["version","current","undo","redo"])||v.version!==1||!Array.isArray(v.undo)||!Array.isArray(v.redo)||v.undo.length+v.redo.length>64)fail("invalid drawing workspace");
   // Decode every snapshot before replacing any live state.
   const next=decode(v.current),u=v.undo.map(decode),r=v.redo.map(decode);
-  s=next;undo=u;redo=r;
+  s=next;undo=u;redo=r;revision++;
  },
  reset(w,h){transact(()=>{s=blank(w,h);});},
  // Explicit fork: only base pixels/palette; motion, parts and locks do not carry over.
@@ -60,8 +62,8 @@ function create(w=16,h=16){
  flip(axis){if(axis!=="x"&&axis!=="y")fail("invalid axis");transact(()=>{const src=s.pixels.slice();for(let y=0;y<s.height;y++)for(let x=0;x<s.width;x++)s.pixels[y*s.width+x]=src[(axis==="y"?s.height-1-y:y)*s.width+(axis==="x"?s.width-1-x:x)];});},
  addColor(v){if(!color(v))fail("invalid opaque color");v=v.toLowerCase();let i=s.palette.findIndex(c=>c.toLowerCase()===v);if(i>=0)return i;transact(()=>{if(s.palette.length>=16)fail("palette full");s.palette.push(v);});return s.palette.length-1;},
  setColor(i,v){if(!int(i,1,s.palette.length-1)||!color(v))fail("invalid palette change");transact(()=>{s.palette[i]=v.toLowerCase();});},
- undo(){ready();if(undo.length){redo.push(copy(s));s=undo.pop();}},
- redo(){ready();if(redo.length){undo.push(copy(s));s=redo.pop();}},
+ undo(){ready();if(undo.length){redo.push(copy(s));s=undo.pop();revision++;}},
+ redo(){ready();if(redo.length){undo.push(copy(s));s=redo.pop();revision++;}},
  asset(){ready();const rows=[];for(let y=0;y<s.height;y++)rows.push(Array.from(s.pixels.subarray(y*s.width,(y+1)*s.width),v=>v.toString(16)).join(""));
   const p={version:1,width:s.width,height:s.height,palette:s.palette.slice(),rows,parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]}}};E.compile(p);return p;},
  };
