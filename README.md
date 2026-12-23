@@ -40,7 +40,7 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - [公開前の確認事項](docs/RELEASE_READINESS.md)・`node tools/stage-web.cjs NEW_OUTPUT_DIR`：許可リスト付き隔離Web評価ビルド。正式公開ではない。
 
 ## 開発・検証
-Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
+Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。詳しくは[試験の動かし方](docs/TESTING.md)。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 
 - [独立設計](docs/DESIGN.md)・[ロードマップ](docs/ROADMAP.md)・[移植元と検証](docs/MIGRATION.md)
 - [E1設計](docs/E1.md)・[先行技術構想](docs/CONCEPT.md)
