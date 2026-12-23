@@ -4,6 +4,7 @@ const example={version:1,width:8,height:8,palette:["#00000000","#34493fff","#b0c
 const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0,resume=null;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
+const S=PuppetSelection;let view=null;
 let weldView=null,recipeSizeChosen=false;
 let recipeView=null,recipePlayer=null,recipeIndex=0;
 let requestGuide=null,requestLink=null,requestReturning=false,requestReturned=false;
@@ -23,7 +24,7 @@ function setOptions(el,items,value){el.replaceChildren();for(const [v,t] of item
 function drawPixels(canvas,pixels,zoom){const c=canvas.getContext("2d"),w=p.width,h=p.height;canvas.width=w;canvas.height=h;canvas.style.width=w*zoom+"px";const img=c.createImageData(w,h);
  pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});c.putImageData(img,0,0);}
 function drawBoard(){
- const w=p.width,h=p.height,z=Math.max(1,Math.min(32,Math.floor((board.parentElement.clientWidth-12)/w),Math.floor(420/h)));
+ const w=p.width,h=p.height,z=view.zoom();view.sync();
  board.width=w*z;board.height=h*z;board.style.width=w*z+"px";
  const owned=new Set(p.layers.flatMap(l=>l.pixels.map(([x,y])=>y*w+x))),sel=new Set(p.layers.find(l=>l.id===layerId)?.pixels.map(([x,y])=>y*w+x)||[]);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,v=compiled.original[i];ctx.fillStyle=v?p.palette[v]:((x+y)%2?"#d9e1d9":"#f8faf6");ctx.fillRect(x*z,y*z,z,z);if(owned.has(i)){ctx.fillStyle=sel.has(i)?"#e3ad4766":"#397f9866";ctx.fillRect(x*z,y*z,z,z);}if(mask.has(i)){ctx.fillStyle="#44c8a999";ctx.fillRect(x*z,y*z,z,z);}if(z>=5){ctx.strokeStyle="#52685b33";ctx.lineWidth=1;ctx.strokeRect(x*z+.5,y*z+.5,z,z);}}
@@ -99,14 +100,29 @@ function render(){
  resume?.notify();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
-function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!compiled.original[i]||p.layers.some(l=>l.pixels.some(([x,y])=>x===pt[0]&&y===pt[1])))return;if(add)mask.add(i);else mask.delete(i);}
-board.onpointerdown=e=>{if(drag||e.button!==0||!e.isPrimary)return;e.preventDefault();const pt=at(e);board.focus({preventScroll:true});drag={id:e.pointerId,add:!mask.has(pt[1]*p.width+pt[0]),before:new Set(mask),anchor:anchor.slice(),last:pt};board.setPointerCapture(e.pointerId);visit(pt,drag.add);drawBoard();};
-board.onpointermove=e=>{if(drag?.id!==e.pointerId)return;const pt=at(e),last=drag.last,steps=Math.max(Math.abs(pt[0]-last[0]),Math.abs(pt[1]-last[1]),1);for(let k=1;k<=steps;k++)visit([Math.round(last[0]+(pt[0]-last[0])*k/steps),Math.round(last[1]+(pt[1]-last[1])*k/steps)],drag.add);drag.last=pt;drawBoard();};
+// Only drawn pixels that no part owns can be selected.
+function selectable(){const owned=new Set(p.layers.flatMap(l=>l.pixels.map(([x,y])=>y*p.width+x)));return i=>!!compiled.original[i]&&!owned.has(i);}
+function visit(pt,add){cursor=pt;if(mode==="anchor"){anchor=pt.slice();return;}const i=pt[1]*p.width+pt[0];if(!add)mask.delete(i);else if((drag?.allowed??selectable())(i))mask.add(i);}
+function maskTo(pt){
+ if(mode==="anchor"||drag.kind==="brush"){const last=drag.last,steps=Math.max(Math.abs(pt[0]-last[0]),Math.abs(pt[1]-last[1]),1);for(let k=0;k<=steps;k++)visit([Math.round(last[0]+(pt[0]-last[0])*k/steps),Math.round(last[1]+(pt[1]-last[1])*k/steps)],drag.add);}
+ else{cursor=pt;drag.points.push(pt);const w=p.width,cells=drag.kind==="rect"?S.rect(w,drag.start,pt):drag.kind==="lasso"?S.lasso(w,drag.points):S.flood(compiled.original,w,pt);mask=S.combine(drag.before,[...cells].filter(drag.allowed),drag.add?"add":"subtract");}
+ drag.last=pt;drawBoard();
+}
+function cancelMask(){if(!drag)return;mask=drag.before;anchor=drag.anchor;drag=null;drawBoard();}
+board.onpointerdown=e=>{
+ if(drag||e.button!==0||!e.isPrimary)return;e.preventDefault();const pt=at(e),kind=$("mask-kind").value,adding=($("mask-op").value==="add")!==e.altKey;board.focus({preventScroll:true});
+ // Tracing from a selected pixel removes, so one tool can add and correct.
+ drag={id:e.pointerId,kind,add:adding&&!(kind==="brush"&&mask.has(pt[1]*p.width+pt[0])),before:new Set(mask),anchor:anchor.slice(),start:pt,last:pt,points:[],allowed:selectable()};
+ board.setPointerCapture(e.pointerId);maskTo(pt);
+};
+board.onpointermove=e=>{if(drag?.id===e.pointerId)maskTo(at(e));};
 board.onpointerup=e=>{if(drag?.id===e.pointerId){board.onpointermove(e);drag=null;}};
-board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId){mask=drag.before;anchor=drag.anchor;drag=null;drawBoard();}};
-board.onkeydown=e=>{const ds={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(ds[e.key]){e.preventDefault();cursor=[Math.max(0,Math.min(p.width-1,cursor[0]+ds[e.key][0])),Math.max(0,Math.min(p.height-1,cursor[1]+ds[e.key][1]))];drawBoard();}else if(e.key===" "){e.preventDefault();visit(cursor,!mask.has(cursor[1]*p.width+cursor[0]));drawBoard();}};
+board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancelMask();};
+board.onkeydown=e=>{const ds={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(ds[e.key]){e.preventDefault();cursor=[Math.max(0,Math.min(p.width-1,cursor[0]+ds[e.key][0])),Math.max(0,Math.min(p.height-1,cursor[1]+ds[e.key][1]))];drawBoard();}};
+function togglePlay(){if(player?.snapshot().state==="playing")preview();else $("play-motion").click();}
+view=PuppetViewport.mount({host:$("mask-viewport"),canvas:board,bar:$("mask-zoom"),size:()=>[p.width,p.height],box:()=>[$("mask-viewport").clientWidth-12,Math.min(420,innerHeight*.72-12)],redraw:drawBoard,onGesture:cancelMask,onSpace:focused=>{if(!focused)togglePlay();else if(!drag){visit(cursor,!mask.has(cursor[1]*p.width+cursor[0]));drawBoard();}}});
 function setMode(m){mode=m;$("mask-mode").setAttribute("aria-pressed",String(m==="mask"));$("anchor-mode").setAttribute("aria-pressed",String(m==="anchor"));}
-$("mask-mode").onclick=()=>setMode("mask");$("anchor-mode").onclick=()=>setMode("anchor");$("clear-mask").onclick=()=>{mask.clear();drawBoard();};
+$("mask-mode").onclick=()=>setMode("mask");$("anchor-mode").onclick=()=>setMode("anchor");$("clear-mask").onclick=()=>{mask.clear();drawBoard();};$("mask-invert").onclick=()=>{if(drag)return;mask=S.invert(p.width*p.height,mask,selectable());drawBoard();};
 $("add-part").onclick=()=>{if(!allowShapeExit())return;let made;const role=$("part-role").value.trim();if(commit(q=>{made=L.newName(q,"layer",$("part-id").value);return L.renameLayer(L.cut(q,made.id,[...mask].sort((a,b)=>a-b),anchor,role),made.id,made.label);})){mask.clear();clearShape();layerId=made.id;render();openWeld(false);}};
 // Shows the selected part moved away from its neighbors, without and with the underlay. Nothing changes until accepted.
 function closeWeld(){weldView=null;$("weld-panel").hidden=true;}
@@ -238,7 +254,7 @@ document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.isComposing||e.altKey)return;
  const el=e.target,typing=el.isContentEditable||el.matches?.("textarea,input:not([type=checkbox]):not([type=file]):not([type=range])"),key=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&!typing&&(key==="z"||key==="y")){e.preventDefault();if(!workspaceIdle())return;if(key==="y"||e.shiftKey)undoRedo(redo,undo);else undoRedo(undo,redo);}
- else if(e.key===" "&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!typing&&!el.closest?.("button,a,summary,select,input,canvas[tabindex]")){e.preventDefault();if(e.repeat)return;if(player?.snapshot().state==="playing")preview();else $("play-motion").click();}
+ else if(e.key===" "&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!typing&&!el.closest?.("button,a,summary,select,input,canvas[tabindex]")){e.preventDefault();if(!e.repeat)togglePlay();}
 });window.addEventListener("resize",drawBoard);
 async function open(get,keep=true){if(!allowShapeExit())return;const n=++seq;try{const q=await get();const v=q.version===2?await L.seal(q):L.migrate(q);if(n===seq)replace(v,keep);}catch(e){if(n===seq)msg("読み込み拒否: "+T(e));}}
 $("practice-cat").onclick=()=>open(()=>PuppetRig.practice(),false);$("sample").onclick=()=>open(()=>example,false);$("c08").onclick=()=>open(async()=>{const r=await fetch("../examples/c08.json");if(!r.ok)throw Error("C08取得失敗");return r.json();},false);

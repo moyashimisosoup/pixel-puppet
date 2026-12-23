@@ -20,7 +20,7 @@ function decode(s){
  return {width:c.width,height:c.height,palette:c.palette,pixels:c.original};
 }
 function create(w=16,h=16){
- let s=blank(w,h),undo=[],redo=[],pending=null,revision=0;
+ let s=blank(w,h),undo=[],redo=[],pending=null,revision=0,mirror=false;
  function ready(){if(pending)fail("finish stroke first");}
  function remember(before){undo.push(before);if(undo.length>64)undo.shift();redo=[];revision++;}
  function equal(a,b){return a.width===b.width&&a.height===b.height&&a.palette.join()===b.palette.join()&&a.pixels.every((v,i)=>v===b.pixels[i]);}
@@ -30,7 +30,7 @@ function create(w=16,h=16){
  function line(x0,y0,x1,y1,v){
   coord(x0,y0);coord(x1,y1);valid(v);
   let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,err=dx+dy;
-  for(;;){s.pixels[y0*s.width+x0]=v;if(x0===x1&&y0===y1)break;const e=2*err;if(e>=dy){err+=dy;x0+=sx;}if(e<=dx){err+=dx;y0+=sy;}}
+  for(;;){s.pixels[y0*s.width+x0]=v;if(mirror)s.pixels[y0*s.width+s.width-1-x0]=v;if(x0===x1&&y0===y1)break;const e=2*err;if(e>=dy){err+=dy;x0+=sx;}if(e<=dx){err+=dx;y0+=sy;}}
  }
  const api={
  snapshot(){return copy(s);},
@@ -55,9 +55,19 @@ function create(w=16,h=16){
  paint(x,y,v){transact(()=>line(x,y,x,y,v));},
  line(x0,y0,x1,y1,v){transact(()=>line(x0,y0,x1,y1,v));},
  rect(x0,y0,x1,y1,v){transact(()=>{coord(x0,y0);coord(x1,y1);valid(v);line(x0,y0,x1,y0,v);line(x1,y0,x1,y1,v);line(x1,y1,x0,y1,v);line(x0,y1,x0,y0,v);});},
- fill(x,y,v){transact(()=>{const i=coord(x,y);valid(v);const old=s.pixels[i];if(old===v)return;const q=[i];s.pixels[i]=v;
+ fill(x,y,v){transact(()=>{coord(x,y);valid(v);for(const i of new Set([y*s.width+x,...(mirror?[y*s.width+s.width-1-x]:[])])){const old=s.pixels[i];if(old===v)continue;const q=[i];s.pixels[i]=v;
   for(let k=0;k<q.length;k++){const p=q[k],px=p%s.width,py=Math.floor(p/s.width);for(const j of [px>0?p-1:-1,px<s.width-1?p+1:-1,py>0?p-s.width:-1,py<s.height-1?p+s.width:-1])if(j>=0&&s.pixels[j]===old){s.pixels[j]=v;q.push(j);}}
- });},
+ }});},
+ // Draws, erases and fills on both halves while on. Not part of the saved work.
+ setMirror(on){ready();mirror=!!on;},
+ // Within begin()/end(): shows the cells moved from where they were at begin(). Transparent cells never cover others.
+ shift(cells,dx,dy,keep=false){
+  if(!pending)fail("begin stroke first");
+  const from=[...cells];if(!Number.isInteger(dx)||!Number.isInteger(dy)||from.some(i=>!int(i,0,pending.pixels.length-1)))fail("invalid selection");
+  s=copy(pending);if(!keep)for(const i of from)s.pixels[i]=0;
+  for(const i of from){const v=pending.pixels[i],x=i%s.width+dx,y=Math.floor(i/s.width)+dy;if(v&&x>=0&&y>=0&&x<s.width&&y<s.height)s.pixels[y*s.width+x]=v;}
+ },
+ erase(cells){const from=[...cells];if(from.some(i=>!int(i,0,s.pixels.length-1)))fail("invalid selection");transact(()=>{for(const i of from)s.pixels[i]=0;});},
  pick(x,y){return s.pixels[coord(x,y)];},
  flip(axis){if(axis!=="x"&&axis!=="y")fail("invalid axis");transact(()=>{const src=s.pixels.slice();for(let y=0;y<s.height;y++)for(let x=0;x<s.width;x++)s.pixels[y*s.width+x]=src[(axis==="y"?s.height-1-y:y)*s.width+(axis==="x"?s.width-1-x:x)];});},
  addColor(v){if(!color(v))fail("invalid opaque color");v=v.toLowerCase();let i=s.palette.findIndex(c=>c.toLowerCase()===v);if(i>=0)return i;transact(()=>{if(s.palette.length>=16)fail("palette full");s.palette.push(v);});return s.palette.length-1;},
