@@ -7,7 +7,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.goto(url+"studio/motion.html");
   const wboard=puppet.locator("#mask-board"),wb=await wboard.boundingBox();
   await wboard.click({position:{x:wb.width*1.5/8,y:wb.height*1.5/8}});
-  await puppet.locator("#add-part").click();await puppet.locator("#add-clip").click();
+  await puppet.locator("#part-id").fill("ear");await puppet.locator("#add-part").click();await puppet.locator("#add-clip").click();
   await puppet.locator("#add-frame").click();
   await puppet.locator("#ms").fill("350");
   await puppet.locator("#motion-undo").click();

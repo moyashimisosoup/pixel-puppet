@@ -18,7 +18,8 @@ module.exports=async({puppet,puppetErrors,url})=>{
   assert.notEqual(await base(),plain);assert.match(await $("gap-info").textContent(),/すき間はありません/);assert.equal(await red(),0);
   await $("weld-open").click();await status("追加できる下地はありません");
   await $("motion-undo").click();assert.equal(await base(),plain);assert.equal(await red(),4);
-  await $("play-motion").click();assert.equal(await red(),0);await $("pause-motion").click();
+  // The motion is short and ends by itself, so play, look and stop happen in one step.
+  assert.equal(await puppet.evaluate(()=>{document.getElementById("play-motion").click();const c=document.getElementById("gap-overlay"),n=c.getContext("2d").getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v).length;document.getElementById("pause-motion").click();return n;}),0);
   // Size and tempo change the recipe preview; the adopted motion matches it.
   await $("practice-cat").click();await status("素材を読み込みました");await $("recipe-kind").selectOption("breath");assert.equal(await $("recipe-size").inputValue(),"1");
   await $("recipe-auto-preview").click();const normal=await puppet.evaluate(()=>recipeView.compiled.clips.breath.frames.map(f=>f.ms));assert.match(await $("recipe-count").textContent(),/すき間 0画素/);

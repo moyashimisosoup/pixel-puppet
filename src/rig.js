@@ -127,6 +127,7 @@ function practice(){
  part("paw-b","foot",[10,12],[[9,12,1],[10,12,1]],{step:[[9,11,1],[10,11,1],[10,12,1]],lift:[[10,11,1],[9,12,1],[10,12,1]]});
  let p=L.migrate({version:1,width:w,height:h,palette:["#00000000","#34493fff","#dce9d2ff","#b88360ff"],rows:rows.map(r=>r.join("")),parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:500,ops:[]}]}}},"practice-cat");
  for(const l of parts){p=L.cut(p,l.id,l.pixels.map(([x,y])=>y*w+x),l.anchor,l.role);for(const [name,pixels] of Object.entries(l.variants))p=L.setVariant(p,l.id,name,pixels);}
+ for(const [id,text] of [["torso","からだ"],["face","かお"],["gaze","目"],["tail-tip","しっぽ"],["paw-a","左足"],["paw-b","右足"]])p=L.renameLayer(p,id,text);
  // Paws end in the air, so an underlay there would hide the lifted step.
  p=W.plan(p,{radius:1,layerIds:["torso","face","gaze","tail-tip"]}).asset;
  return L.setRigLinks(p,[["face","torso"],["gaze","face"],["tail-tip","torso"]]);

@@ -7,7 +7,7 @@ const when=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",
  * prepare(data): validates stored data (may be async) and returns a function that applies it synchronously.
  * legacy(): older explicit saves as [{title,data}]. The originals are only read.
  */
-function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,message,skipRestore=false}){
+function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,message,skipRestore=false,onWork=()=>{}}){
  const $=id=>document.getElementById(id),tabKey="pixel-puppet:work:"+kind,list=$("resume-work"),versions=$("resume-version");
  const store=S.open();store.catch(()=>{});
  const remembered=(()=>{try{return sessionStorage.getItem(tabKey);}catch{return null;}})();
@@ -28,7 +28,7 @@ function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,messa
   else state(name,info?.userMessage||NO_STORE);
   if(name==="saved"||name==="forked")refresh();
  }
- const auto=S.autosave({store,kind,signature,capture,onState,onWork:w=>remember(w?.id)});
+ const auto=S.autosave({store,kind,signature,capture,onState,onWork:w=>{remember(w?.id);onWork(w?.id);}});
  async function refreshVersions(){
   const id=list.value;let items=[];
   try{if(id)items=await (await store).versions(id);}catch{/* 一覧の更新だけなので、開くときに知らせる */}
@@ -60,7 +60,7 @@ function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,messa
   try{
    if(!await auto.flush()&&!confirm("今の変更を保存できていません。破棄して、選んだ作品を開きますか？"))return;
    const at=epoch();
-   if(await openWork(id,revision,()=>at===epoch()&&ready())){message("保存した作品を開きました。");state("saved","保存済みの作品です");await refresh();}
+   if(await openWork(id,revision,()=>at===epoch()&&ready())){show(false);message("保存した作品を開きました。");state("saved","保存済みの作品です");await refresh();}
    else message("読み込み中に編集されたため、作品は開きませんでした。");
   }catch{message("作品を開けませんでした。保存したデータは残っています。");}
  };
@@ -92,7 +92,7 @@ function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,messa
   if(works.length&&!auto.current().id&&!skipRestore)show(true);
  })();
  if(skipRestore)remember(null);
- return Object.freeze({notify:auto.notify,flush:auto.flush,detach:auto.detach,started});
+ return Object.freeze({notify:auto.notify,flush:auto.flush,detach:auto.detach,current:auto.current,close:()=>show(false),started});
 }
 root.PuppetResume=Object.freeze({mount});
 })(globalThis);

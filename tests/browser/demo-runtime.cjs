@@ -2,7 +2,8 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 module.exports=async({puppet,puppetErrors,url,browserName})=>{
-  await puppet.goto(url);
+  await puppet.goto(url);assert.deepEqual(await puppet.locator(".menu a").evaluateAll(a=>a.map(e=>e.getAttribute("href"))),["studio/index.html","studio/style.html","studio/motion.html","library/index.html"]);
+  await puppet.goto(url+"examples/developer.html");
   await puppet.getByText("検証成功: 7動作").waitFor();
   await puppet.locator("#clip").selectOption("hop");
   const pixels=()=>puppet.locator("#motion").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data));

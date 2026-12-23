@@ -6,7 +6,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   const {partMotion,posePixel}=helpers(puppet);
   await puppet.goto(url+"studio/motion.html");
   const tm=puppet.locator("#mask-board"),tbox=await tm.boundingBox();
-  await tm.click({position:{x:tbox.width*1.5/8,y:tbox.height*1.5/8}});await puppet.locator("#add-part").click();
+  await tm.click({position:{x:tbox.width*1.5/8,y:tbox.height*1.5/8}});await puppet.locator("#part-id").fill("ear");await puppet.locator("#add-part").click();
   await partMotion("breath","breath");
   assert.equal(await puppet.locator("#clip").inputValue(),"breath");assert.equal(await puppet.locator("#frames canvas").count(),4);
   await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,0),[52,73,63,255]);

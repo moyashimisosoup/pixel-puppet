@@ -4,11 +4,11 @@ const fs=require("node:fs");
 const core=require("../../src/core.js");
 module.exports=async({puppet,puppetErrors,url,browserName})=>{
   await puppet.goto(url+"studio/motion.html");
-  await puppet.getByText(/0画素選択/).waitFor();
+  await puppet.locator('[data-tab="parts"]').click();await puppet.getByText(/0画素選択/).waitFor();
   const maskBoard=puppet.locator("#mask-board"),mbox=await maskBoard.boundingBox();
   await maskBoard.click({position:{x:mbox.width*1.5/8,y:mbox.height*1.5/8}});
   await puppet.getByText(/1画素選択/).waitFor();
-  await puppet.locator("#add-part").click();
+  await puppet.locator("#part-id").fill("ear");await puppet.locator("#add-part").click();
   assert.equal(await puppet.locator("#layer").inputValue(),"ear");
   await puppet.locator("#add-clip").click();assert.equal(await puppet.locator("#clip").inputValue(),"wave");
   await puppet.locator("#dx").fill("1");
@@ -34,7 +34,8 @@ module.exports=async({puppet,puppetErrors,url,browserName})=>{
   const result=core.compile(v1);assert.equal(result.clips.wave.frames[0].pixels[10],1);assert.equal(result.clips.wave.frames[0].pixels[9],0);assert.deepEqual(result.clips.wave.frames[1].pixels,result.original);
   await puppet.locator("#asset-file").setInputFiles({name:"motion.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(v2))});
   await puppet.getByText("素材を読み込みました").waitFor();await puppet.locator("#clip").selectOption("wave");assert.deepEqual(await posePixel(2,1),[52,73,63,255]);
-  await puppet.locator("#play-motion").click();await puppet.locator("#pause-motion").click();
+  // Both in one step: this motion is short and ends by itself.
+  assert.deepEqual(await puppet.evaluate(()=>{const play=document.getElementById("play-motion"),pause=document.getElementById("pause-motion"),out=[];play.focus();play.click();out.push(play.hidden,pause.hidden,document.activeElement===pause);pause.click();return [...out,play.hidden,pause.hidden,document.activeElement===play];}),[true,false,true,false,true,true]);
   const motionDownloads=[];const motionCollect=d=>motionDownloads.push(d);puppet.on("download",motionCollect);
   await puppet.locator("#save-atlas").click();for(let i=0;i<100&&motionDownloads.length<2;i++)await new Promise(r=>setTimeout(r,50));puppet.off("download",motionCollect);
   assert.equal(motionDownloads.length,2);
@@ -42,7 +43,7 @@ module.exports=async({puppet,puppetErrors,url,browserName})=>{
   const expectedAtlas=core.atlas(result);assert.deepEqual(JSON.parse(fs.readFileSync(await atlasJson.path(),"utf8")),expectedAtlas.metadata);
   const actualAtlas=await require("../../src/png.js").decode(fs.readFileSync(await atlasPng.path()));assert.equal(actualAtlas.width,expectedAtlas.width);assert.equal(actualAtlas.height,expectedAtlas.height);
   assert.deepEqual([...actualAtlas.rgba],Array.from(expectedAtlas.pixels).flatMap(v=>[0,1,2,3].map(i=>parseInt(result.palette[v].slice(1+2*i,3+2*i),16))));
-  const gifDl=puppet.waitForEvent("download");await puppet.locator("#save-gif").click();const gifBytes=fs.readFileSync(await (await gifDl).path());
+  const gifDl=puppet.waitForEvent("download");await puppet.locator('[data-scale="1"]').click();await puppet.locator("#save-gif").click();const gifBytes=fs.readFileSync(await (await gifDl).path());
   const expectedGif=require("../../src/gif.js").encode(v1,"wave");
   assert.deepEqual([...gifBytes],[...expectedGif.bytes]);
   if(await puppet.evaluate(()=>typeof ImageDecoder==="function")){

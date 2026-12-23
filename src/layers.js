@@ -170,6 +170,36 @@ async function hash(p){
  const digest=new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256",bytes));
  return "sha256:"+Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
 }
+/*
+ * Puts a redrawn picture of the same size under existing parts and motions. palette must extend or recolor the old one.
+ * Changed pixels stay with their part, erased pixels leave it, and new pixels that touch only one part join it.
+ */
+function repaint(p,palette,next){
+ const m=model(p),{w,n}=m,old=m.c.original,pixels=Array.from(next);
+ if(!Array.isArray(palette)||palette.length<p.palette.length||pixels.length!==n||pixels.some(v=>!int(v,0,palette.length-1)))fail("drawing does not match the asset");
+ let q=clone(p);
+ for(const l of p.layers)if(l.pixels.every(([x,y])=>!pixels[y*w+x]))q=removeLayer(q,l.id);
+ const base=q.baseRows.flatMap(r=>Array.from(r,v=>parseInt(v,16))),owner=new Map();
+ for(const l of q.layers)for(const [x,y] of l.pixels)owner.set(y*w+x,l);
+ const added=new Set();
+ pixels.forEach((v,i)=>{
+  if(v===old[i])return;
+  if(!owner.has(i)){base[i]=v;if(v&&!old[i])added.add(i);}
+  else if(v)owner.get(i).pixels.find(([x,y])=>y*w+x===i)[2]=v;
+  else{for(const l of q.layers)l.pixels=l.pixels.filter(([x,y])=>y*w+x!==i);owner.delete(i);base[i]=0;}
+ });
+ const near=i=>[i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w].filter(j=>j>=0&&j<n&&pixels[j]);
+ for(let moved=true;moved;){
+  moved=false;
+  for(const i of added){
+   const around=near(i).filter(j=>!added.has(j)),l=owner.get(around[0]);
+   if(!l||around.some(j=>owner.get(j)!==l))continue;
+   l.pixels.push([i%w,Math.floor(i/w),pixels[i]]);owner.set(i,l);base[i]=0;added.delete(i);moved=true;
+  }
+ }
+ q.palette=palette.slice();q.rows=rows(Uint8Array.from(pixels),w,m.h);q.baseRows=rows(Uint8Array.from(base),w,m.h);delete q.originalHash;
+ compile(q);return q;
+}
 async function seal(p){compile(p);const value=await hash(p);if(p.originalHash!==undefined&&p.originalHash!==value)fail("original hash mismatch");return {...clone(p),originalHash:value};}
 function setRole(p,layer,role){
  compile(p);
@@ -328,5 +358,5 @@ function tween(p,source,index,count,curve,name){
  delete q.clips[name].label;
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec,setRole,newName,renameLayer,renameClip,layerUse,removeLayer,removeClip});
+return Object.freeze({compile,repaint,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec,setRole,newName,renameLayer,renameClip,layerUse,removeLayer,removeClip});
 });

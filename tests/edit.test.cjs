@@ -25,7 +25,7 @@ test("removing a part replaces its underlay with the original pixels",()=>{
 test("labels are optional, unique, limited and never reach v1",()=>{
  const p=R.practice(),v1=JSON.stringify(L.compile(p)),q=L.renameClip(L.renameLayer(p,"face","かお 1"),"idle","待機");
  assert.equal(JSON.stringify(L.compile(q)),v1);assert.equal(q.layers.find(l=>l.id==="face").label,"かお 1");
- assert.deepEqual(L.renameClip(L.renameLayer(q,"face",""),"idle","idle"),p);
+ assert.deepEqual(L.renameClip(L.renameLayer(q,"face","かお"),"idle","idle"),p);assert.equal(Object.hasOwn(L.renameLayer(q,"face","").layers.find(l=>l.id==="face"),"label"),false);
  assert.equal(L.renameLayer(q,"face","  かお 1 ").layers.find(l=>l.id==="face").label,"かお 1");
  for(const name of ["かお 1","gaze"])assert.throws(()=>L.renameLayer(q,"torso",name),/already used/);
  for(const name of ["a".repeat(41),"一\n二"])assert.throws(()=>L.renameLayer(q,"torso",name),/invalid label/);

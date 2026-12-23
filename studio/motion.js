@@ -4,7 +4,7 @@ const example={version:1,width:8,height:8,palette:["#00000000","#34493fff","#b0c
 const copy=p=>JSON.parse(JSON.stringify(p));
 let p=L.migrate(example,"practice"),compiled=E.compile(L.compile(p)),undo=[],redo=[],mask=new Set(),anchor=[1,1],cursor=[0,0],mode="mask",layerId="",clipId="idle",fi=0,player=null,drag=null,seq=0,resume=null;
 const board=$("mask-board"),ctx=board.getContext("2d"),pv=$("pose-preview");
-const S=PuppetSelection;let view=null;
+const S=PuppetSelection,Shell=PuppetShell;let view=null,tab="motion",partStarted=false,grab=null,cardCache=null,exportScale=16;
 let weldView=null,recipeSizeChosen=false;
 let recipeView=null,recipePlayer=null,recipeIndex=0;
 let requestGuide=null,requestLink=null,requestReturning=false,requestReturned=false;
@@ -16,10 +16,10 @@ function validate(q){return E.compile(L.compile(q));}
 function install(q,c){stop();closeWeld();invalidateProposal();invalidateRecipe();p=q;compiled=c;}
 // Changes with the same group within a second are one history entry, such as typing a number.
 let lastEdit=null;
-function commit(fn,group){try{seq++;const before=p,q=fn(copy(p));for(const [name,cl] of Object.entries(q.clips)){const old=before.clips[name];if(old?.generation&&cl.generation&&JSON.stringify(old.frames)!==JSON.stringify(cl.frames))cl.generation.edited=true;}const c=validate(q);if(!(group&&lastEdit?.group===group&&lastEdit.asset===before&&Date.now()-lastEdit.at<1000)){undo.push(before);if(undo.length>64)undo.shift();}redo=[];install(q,c);lastEdit={group,asset:q,at:Date.now()};msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+T(e));return false;}}
+function commit(fn,group,regenerated){try{seq++;const before=p,q=fn(copy(p));for(const [name,cl] of Object.entries(q.clips)){const old=before.clips[name];if(!regenerated&&old?.generation&&cl.generation&&JSON.stringify(old.frames)!==JSON.stringify(cl.frames))cl.generation.edited=true;}const c=validate(q);if(!(group&&lastEdit?.group===group&&lastEdit.asset===before&&Date.now()-lastEdit.at<1000)){undo.push(before);if(undo.length>64)undo.shift();}redo=[];install(q,c);lastEdit={group,asset:q,at:Date.now()};msg("検証成功：原画一致");render();return true;}catch(e){msg("操作拒否: "+T(e));return false;}}
 function undoRedo(from,to){if(!from.length||!allowShapeExit())return;seq++;const q=from.pop();to.push(p);install(q,validate(q));mask.clear();clearShape();render();msg("履歴を復元");}
 // keep=false: built-in samples are saved only after the first edit.
-function replace(q,keep=true){if(!allowShapeExit())return false;const c=validate(q);resume?.flush();undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);recipeSizeChosen=false;resetSelection();render();resume?.detach(keep);msg("素材を読み込みました");return true;}
+function replace(q,keep=true){if(!allowShapeExit())return false;const c=validate(q);resume?.flush();undo.push(p);if(undo.length>64)undo.shift();redo=[];install(q,c);recipeSizeChosen=false;resetSelection();render();resume?.detach(keep);resume?.close();msg("素材を読み込みました");return true;}
 function setOptions(el,items,value){el.replaceChildren();for(const [v,t] of items){const o=document.createElement("option");o.value=v;o.textContent=t;el.append(o);}el.value=value;}
 function drawPixels(canvas,pixels,zoom){const c=canvas.getContext("2d"),w=p.width,h=p.height;canvas.width=w;canvas.height=h;canvas.style.width=w*zoom+"px";const img=c.createImageData(w,h);
  pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});c.putImageData(img,0,0);}
@@ -29,6 +29,7 @@ function drawBoard(){
  const owned=new Set(p.layers.flatMap(l=>l.pixels.map(([x,y])=>y*w+x))),sel=new Set(p.layers.find(l=>l.id===layerId)?.pixels.map(([x,y])=>y*w+x)||[]);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,v=compiled.original[i];ctx.fillStyle=v?p.palette[v]:((x+y)%2?"#d9e1d9":"#f8faf6");ctx.fillRect(x*z,y*z,z,z);if(owned.has(i)){ctx.fillStyle=sel.has(i)?"#e3ad4766":"#397f9866";ctx.fillRect(x*z,y*z,z,z);}if(mask.has(i)){ctx.fillStyle="#44c8a999";ctx.fillRect(x*z,y*z,z,z);}if(z>=5){ctx.strokeStyle="#52685b33";ctx.lineWidth=1;ctx.strokeRect(x*z+.5,y*z+.5,z,z);}}
  for(const [point,col] of [[anchor,"#d04b40"],[cursor,"#235f89"]]){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.strokeRect(point[0]*z+1,point[1]*z+1,Math.max(1,z-2),Math.max(1,z-2));}
+ $("part-form").hidden=!partStarted&&!mask.size;$("start-part").hidden=!$("part-form").hidden;
  $("mask-info").textContent=mask.size+"画素選択 / 接合点 "+anchor.join(",")+" / 座標 "+cursor.join(",")+"（緑: 選択、黄: 現在の部位）";
 }
 const layerName=id=>p.layers.find(l=>l.id===id)?.label||id,clipName=id=>Object.hasOwn(p.clips,id)?p.clips[id].label||id:id+"（削除済み）";
@@ -38,9 +39,19 @@ function drawGaps(canvas,pixels,show=true){
  if(show){const c=canvas.getContext("2d");c.fillStyle="#e0218aff";for(const i of found)c.fillRect(i%w,Math.floor(i/w),1,1);}
  return found.length;
 }
-function preview(){stop();drawPixels(pv,compiled.clips[clipId].frames[fi].pixels,Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height)))));$("motion-info").textContent=clipName(clipId)+" / "+(fi+1)+"コマ / "+current().ms+"ms";drawOnion();
+const poseZoom=()=>{const e=$("pose-stage").parentElement;return Math.max(1,Math.min(32,Math.floor((e.clientWidth-24)/p.width),Math.floor((e.clientHeight-24)/p.height)));};
+// The parts tab shows the board to select on. The other tabs, and playing, show the motion.
+function showStage(){const playing=player?.snapshot().state==="playing",board=tab==="parts"&&!playing;$("mask-viewport").hidden=$("mask-tools").hidden=!board;$("pose-stage").hidden=board;const from=$(playing?"play-motion":"pause-motion"),to=$(playing?"pause-motion":"play-motion"),focused=document.activeElement===from;to.hidden=false;if(focused)to.focus({preventScroll:true});from.hidden=true;}
+function posed(l,t={}){return (t.variant&&t.variant!=="base"?l.variants[t.variant]:l.pixels).map(([x,y])=>[(t.flipX?2*l.anchor[0]-x:x)+(t.dx??0),(t.flipY?2*l.anchor[1]-y:y)+(t.dy??0)]);}
+function outlinePart(t=current().poses?.[layerId]){
+ const c=$("part-overlay"),l=p.layers.find(l=>l.id===layerId),z=poseZoom();c.width=p.width*z;c.height=p.height*z;
+ if(!l||tab!=="motion"||t?.visible===false)return;
+ const g=c.getContext("2d");g.beginPath();for(const [x,y,X,Y] of S.edges(p.width,p.height,new Set(posed(l,t).map(([x,y])=>y*p.width+x)))){g.moveTo(x*z,y*z);g.lineTo(X*z,Y*z);}
+ g.lineWidth=4;g.strokeStyle="#ffffffcc";g.stroke();g.lineWidth=2;g.setLineDash([6,4]);g.strokeStyle="#d9791a";g.stroke();
+}
+function preview(){stop();showStage();drawPixels(pv,compiled.clips[clipId].frames[fi].pixels,poseZoom());outlinePart();$("motion-info").textContent=clipName(clipId)+" / "+(fi+1)+"コマ / "+current().ms+"ms";drawOnion();
  const n=drawGaps($("gap-overlay"),compiled.clips[clipId].frames[fi].pixels,$("show-gaps").checked);
- $("gap-info").textContent=n?"このコマのすき間: "+n+"画素"+($("show-gaps").checked?"（ピンクの印）":""):"このコマにすき間はありません。";
+ $("gap-info").textContent=n?"このコマのすき間: "+n+"画素"+($("show-gaps").checked?"（ピンクの印）":""):p.layers.length?"このコマにすき間はありません。":"";
 }
 function drawOnion(){
  const canvas=$("onion-preview"),show=$("onion").checked;canvas.hidden=!show;if(!show){$("onion-info").textContent="";return;}
@@ -50,28 +61,88 @@ function drawOnion(){
  for(let i=0;i<cur.length;i++){const x=!!prev&&prev[i]!==cur[i],y=!!next&&next[i]!==cur[i];if(x)a++;if(y)b++;let rgba=x&&y?[161,93,190,255]:x?[66,160,219,255]:y?[226,137,52,255]:cur[i]?[...Array.from({length:3},(_,j)=>parseInt(p.palette[cur[i]].slice(1+j*2,3+j*2),16)),100]:[0,0,0,0];img.data.set(rgba,i*4);}
  ctx.putImageData(img,0,0);$("onion-info").textContent="青: 前との差 "+a+" / 橙: 次との差 "+b+" / 紫: 両方";
 }
+const fitThumb=(canvas,pixels,side)=>{const m=Math.max(p.width,p.height);drawPixels(canvas,pixels,m>side?side/m:Math.floor(side/m));};
 function renderTimeline(){
- const host=$("frames"),focused=host.contains(document.activeElement),scroll=host.scrollLeft,frames=compiled.clips[clipId].frames;
- const start=frames.slice(0,fi).reduce((sum,f)=>sum+f.ms,0),total=frames.reduce((sum,f)=>sum+f.ms,0);
+ const frames=compiled.clips[clipId].frames,start=frames.slice(0,fi).reduce((sum,f)=>sum+f.ms,0),total=frames.reduce((sum,f)=>sum+f.ms,0);
  $("timeline-summary").textContent=frames.length+"コマ / 合計 "+total+"ms / 選択 "+(fi+1)+"コマ目 ("+start+"–"+(start+frames[fi].ms)+"ms)";
- const fragment=document.createDocumentFragment();
- frames.forEach((f,i)=>{
-  const b=document.createElement("button"),thumb=document.createElement("span"),canvas=document.createElement("canvas"),number=document.createElement("span"),time=document.createElement("small");
-  thumb.className="thumb";thumb.setAttribute("aria-hidden","true");thumb.append(canvas);
-  const zoom=Math.max(1,Math.floor(56/Math.max(p.width,p.height)));drawPixels(canvas,f.pixels,zoom);
-  if(Math.max(p.width,p.height)>56){canvas.style.width=(56*p.width/Math.max(p.width,p.height))+"px";}
-  number.textContent="コマ "+(i+1);time.textContent=f.ms+"ms";
-  b.append(thumb,number,time);b.setAttribute("aria-label",(i+1)+"コマ目 "+f.ms+"ms");b.setAttribute("aria-pressed",String(i===fi));
-  b.onclick=()=>{fi=i;render();};
-  b.onkeydown=e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();fi=e.key==="Home"?0:e.key==="End"?frames.length-1:Math.max(0,Math.min(frames.length-1,i+(e.key==="ArrowLeft"?-1:1)));render();};
-  fragment.append(b);
- });
- host.replaceChildren(fragment);host.scrollLeft=scroll;
- const selected=host.children[fi];if(focused)selected.focus({preventScroll:true});
- const area=host.getBoundingClientRect(),item=selected.getBoundingClientRect();
- if(item.left<area.left)host.scrollLeft+=item.left-area.left-4;
- else if(item.right>area.right)host.scrollLeft+=item.right-area.right+4;
+ Shell.film($("frames"),frames,fi,fitThumb,i=>{fi=i;render();});
 }
+// Names and roles a beginner can choose from. The role lets the ready-made motions find the part.
+const PARTS=[["からだ","body"],["かお","head"],["目","eyes"],["耳","ear"],["しっぽ","tail"],["足","foot"],["そのほか",""]];
+$("part-kind").append(new Option("選んでください",""),...PARTS.map(([name],i)=>new Option(name,String(i))));
+$("part-kind").onchange=()=>{const v=PARTS[$("part-kind").value];if(!v)return;$("part-id").value=v[1]?v[0]:"";$("part-role").value=v[1];if(!v[1])$("part-id").focus();};
+$("start-part").onclick=()=>{if(!allowShapeExit())return;closeWeld();partStarted=true;setMode("mask");$("mask-kind").value="lasso";$("mask-op").value="add";drawBoard();msg("絵の上で、動かしたい所を囲んでください。");};
+function renderParts(){
+ $("part-list").replaceChildren(...p.layers.slice().reverse().map(l=>{const b=document.createElement("button"),note=document.createElement("small");b.type="button";b.dataset.chip=l.id;b.textContent=layerName(l.id);note.textContent=PARTS.find(v=>v[1]&&v[1]===l.role)?.[0]??l.role??"";if(note.textContent&&note.textContent!==b.textContent)b.append(note);b.setAttribute("aria-pressed",String(l.id===layerId));b.onclick=()=>selectLayer(l.id);return b;}));
+ $("part-title").textContent=$("grab-title").textContent="選んだ部位"+(layerId?"："+layerName(layerId):"");
+ $("grab-info").textContent=p.layers.length?"絵の上でつかんで動かせます。動くのは、選んだコマだけです。":"部位がまだありません。「部位」で、動かしたい所を囲んでください。";
+}
+// Ready-made motions. The last two need drawn shapes, so simple moves of the selected part replace them without shapes.
+const RECIPES={breath:"呼吸",surprise:"驚く",walk:"歩く",poke:"つつく"},ROLE_NAMES={body:"からだ",head:"かお",tail:"しっぽ",foot:"足",feet:"足"};
+function autoBindings(kind){
+ const used=new Set(),out={},missing=[];let shape=false;
+ for(const slot of L.recipeSpec(kind)){
+  const same=p.layers.filter(l=>slot.roles.includes(l.role)&&!used.has(l.id)),l=same.find(l=>!slot.variant||Object.hasOwn(l.variants||{},slot.variant));
+  if(l){out[slot.slot]=l.id;used.add(l.id);}else{if(slot.variant)shape=true;missing.push(ROLE_NAMES[slot.roles[0]]??slot.roles[0]);}
+ }
+ return {bindings:out,missing:[...new Set(missing)],shape};
+}
+function autoSize(id){const ys=p.layers.find(l=>l.id===id)?.pixels.map(q=>q[1])??[0];return Math.max(1,Math.min(4,Math.round((Math.max(...ys)-Math.min(...ys)+1)*.03)));}
+function makeCard(kind){
+ if(kind.startsWith("part:"))return {kind,name:kind==="part:bob"?"上下に動く":"左右に動く",missing:layerId?[]:["部位"],make:(q,name)=>L.template(q,layerId,kind.slice(5),name)};
+ const {bindings,missing,shape}=autoBindings(kind);
+ if(shape)return makeCard(kind==="walk"?"part:bob":"part:sway");
+ return {kind,name:RECIPES[kind],missing,make:(q,name)=>PuppetRig.recipe(q,kind,bindings,name,false,{size:autoSize(Object.values(bindings)[0]),tempo:100})};
+}
+function madeBy(g,kind){return !!g&&(kind.startsWith("part:")?g.method==="template"&&g.params.kind===kind.slice(5)&&g.params.layer===layerId:g.method==="recipe"&&g.params.kind===kind);}
+function renderCards(){
+ const key=JSON.stringify([layerId,p.palette,p.baseRows,p.layers]);
+ if(cardCache?.key!==key){
+  const small={...p,clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,poses:{}}]}}};
+  cardCache={key,cards:Object.keys(RECIPES).map(makeCard).map(c=>{
+   let pixels=compiled.original;
+   if(!c.missing.length)try{const frames=E.compile(L.compile(c.make(small,"card"))).clips.card.frames,far=f=>f.pixels.reduce((n,v,i)=>n+(v!==compiled.original[i]),0);pixels=frames.reduce((a,b)=>far(b)>far(a)?b:a).pixels;}catch{c.blocked=true;}
+   return {...c,pixels};
+  })};
+ }
+ const host=$("motion-cards"),focused=document.activeElement?.dataset?.card,g=p.clips[clipId].generation;
+ host.replaceChildren(...cardCache.cards.map(c=>{
+  const b=document.createElement("button"),canvas=document.createElement("canvas"),text=document.createElement("span");b.type="button";b.dataset.card=c.kind;fitThumb(canvas,c.pixels,56);text.textContent=c.name;b.append(canvas,text);
+  if(c.missing.length||c.blocked){const note=document.createElement("small");note.textContent=c.blocked?"絵の端に当たります":c.missing.join("と")+"が必要です";b.dataset.missing="true";b.append(note);}
+  b.setAttribute("aria-pressed",String(madeBy(g,c.kind)));b.onclick=()=>chooseCard(c);return b;
+ }));
+ if(focused)host.querySelector('[data-card="'+focused+'"]')?.focus({preventScroll:true});
+}
+function chooseCard(c){
+ if(!allowShapeExit()||!workspaceIdle())return;
+ if(c.missing.length){setTab("parts");msg("「"+c.name+"」には、"+c.missing.join("と")+"の部位が必要です。囲んで追加し、「どの部位ですか」で選んでください。");return;}
+ if(c.blocked){msg("「"+c.name+"」は、動くと絵の外に出ます。絵のまわりに余白を足してください。");return;}
+ const old=Object.keys(p.clips).find(k=>madeBy(p.clips[k].generation,c.kind));
+ if(old){clipId=old;fi=0;render();}
+ else{
+  const base=c.kind.replace("part:","");let name=base;for(let i=2;Object.hasOwn(p.clips,name);i++)name=base+"-"+i;
+  if(!commit(q=>L.renameClip(c.make(q,name),name,c.name)))return;
+  clipId=name;fi=0;render();
+ }
+ $("play-motion").click();msg("「"+c.name+"」を"+(old?"再生しています。":"追加しました。"));
+}
+function renderTune(){
+ const g=p.clips[clipId].generation,recipe=g?.method==="recipe"&&!g.edited,sized=recipe&&["breath","surprise","walk"].includes(g.params.kind);
+ $("tune-title").textContent=clipName(clipId)+"の調整";$("tune").hidden=!recipe;$("tune-size").disabled=!sized;
+ if(recipe){const size=g.params.size??1,tempo=g.params.tempo??100;$("tune-size").value=String(size);$("tune-tempo").value=String(tempo);$("tune-size-value").textContent=size+"px";$("tune-tempo-value").textContent=tempo+"%";}
+ $("tune-info").textContent=recipe?"":g?.method==="recipe"?"手で直した動作です。直した内容を残すため、大きさとテンポは変えられません。":"「動きを選ぶ」の呼吸や驚くを使うと、大きさとテンポを変えられます。";
+}
+function tune(){
+ if(!allowShapeExit()||!workspaceIdle())return;
+ const playing=player?.snapshot().state==="playing",size=Number($("tune-size").value),tempo=Number($("tune-tempo").value);
+ commit(q=>{
+  const old=q.clips[clipId],g=old.generation,scratch={...q,clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,poses:{}}]}}};
+  const made=PuppetRig.recipe(scratch,g.params.kind,g.params.bindings,"tuned",g.space==="baked",{size,tempo}).clips.tuned;
+  q.clips[clipId]={...made,loop:old.loop,returnToBase:old.returnToBase,...(old.label?{label:old.label}:{})};return q;
+ },"tune/"+clipId,true);
+ render();if(playing)$("play-motion").click();
+}
+$("tune-size").oninput=$("tune-tempo").oninput=tune;
 function render(){
  cursor=[Math.min(cursor[0],p.width-1),Math.min(cursor[1],p.height-1)];anchor=[Math.min(anchor[0],p.width-1),Math.min(anchor[1],p.height-1)];
  mask=new Set([...mask].filter(i=>i<p.width*p.height&&compiled.original[i]));
@@ -96,7 +167,7 @@ function render(){
  for(const k of ["layer-back","layer-front","set-anchor","dx","dy","visible","fx","fy","variant"])$(k).disabled=!l;
  $("motion-undo").disabled=!undo.length;$("motion-redo").disabled=!redo.length;
  $("delete-frame").disabled=p.clips[clipId].frames.length===1;$("frame-left").disabled=fi===0;$("frame-right").disabled=fi===p.clips[clipId].frames.length-1;for(const k of ["copy-variant","load-variant","save-variant","variant-pixel","variant-erase"])$(k).disabled=!l;$("clear-patch").disabled=!f.patch?.length;
- renderRig();renderTween();renderRecipe();drawBoard();preview();renderShape();renderRequestGuide();
+ renderParts();renderCards();renderTune();renderExport();renderRig();renderTween();renderRecipe();drawBoard();preview();renderShape();renderRequestGuide();
  resume?.notify();
 }
 function at(e){const r=board.getBoundingClientRect();return [Math.max(0,Math.min(p.width-1,Math.floor((e.clientX-r.left)*p.width/r.width))),Math.max(0,Math.min(p.height-1,Math.floor((e.clientY-r.top)*p.height/r.height)))];}
@@ -120,10 +191,12 @@ board.onpointerup=e=>{if(drag?.id===e.pointerId){board.onpointermove(e);drag=nul
 board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancelMask();};
 board.onkeydown=e=>{const ds={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(ds[e.key]){e.preventDefault();cursor=[Math.max(0,Math.min(p.width-1,cursor[0]+ds[e.key][0])),Math.max(0,Math.min(p.height-1,cursor[1]+ds[e.key][1]))];drawBoard();}};
 function togglePlay(){if(player?.snapshot().state==="playing")preview();else $("play-motion").click();}
-view=PuppetViewport.mount({host:$("mask-viewport"),canvas:board,bar:$("mask-zoom"),size:()=>[p.width,p.height],box:()=>[$("mask-viewport").clientWidth-12,Math.min(420,innerHeight*.72-12)],redraw:drawBoard,onGesture:cancelMask,onSpace:focused=>{if(!focused)togglePlay();else if(!drag){visit(cursor,!mask.has(cursor[1]*p.width+cursor[0]));drawBoard();}}});
+view=PuppetViewport.mount({host:$("mask-viewport"),canvas:board,bar:$("mask-zoom"),size:()=>[p.width,p.height],box:()=>[$("mask-viewport").clientWidth-12,$("mask-viewport").clientHeight-12],redraw:drawBoard,onGesture:cancelMask,onSpace:focused=>{if(!focused)togglePlay();else if(!drag){visit(cursor,!mask.has(cursor[1]*p.width+cursor[0]));drawBoard();}}});
 function setMode(m){mode=m;$("mask-mode").setAttribute("aria-pressed",String(m==="mask"));$("anchor-mode").setAttribute("aria-pressed",String(m==="anchor"));}
-$("mask-mode").onclick=()=>setMode("mask");$("anchor-mode").onclick=()=>setMode("anchor");$("clear-mask").onclick=()=>{mask.clear();drawBoard();};$("mask-invert").onclick=()=>{if(drag)return;mask=S.invert(p.width*p.height,mask,selectable());drawBoard();};
-$("add-part").onclick=()=>{if(!allowShapeExit())return;let made;const role=$("part-role").value.trim();if(commit(q=>{made=L.newName(q,"layer",$("part-id").value);return L.renameLayer(L.cut(q,made.id,[...mask].sort((a,b)=>a-b),anchor,role),made.id,made.label);})){mask.clear();clearShape();layerId=made.id;render();openWeld(false);}};
+$("mask-mode").onclick=()=>setMode("mask");$("anchor-mode").onclick=()=>setMode("anchor");$("clear-mask").onclick=()=>{mask.clear();partStarted=false;drawBoard();};$("mask-invert").onclick=()=>{if(drag)return;mask=S.invert(p.width*p.height,mask,selectable());drawBoard();};
+// Without a chosen point, a part turns around the middle of its selection.
+function maskMiddle(){const xs=[...mask].map(i=>i%p.width),ys=[...mask].map(i=>Math.floor(i/p.width)),mid=a=>a.length?Math.floor((Math.min(...a)+Math.max(...a))/2):0;return [mid(xs),mid(ys)];}
+$("add-part").onclick=()=>{if(!allowShapeExit())return;let made;const role=$("part-role").value.trim();if(commit(q=>{made=L.newName(q,"layer",$("part-id").value);return L.renameLayer(L.cut(q,made.id,[...mask].sort((a,b)=>a-b),anchor[0]||anchor[1]?anchor:maskMiddle(),role),made.id,made.label);})){mask.clear();partStarted=false;$("part-kind").value="";$("part-id").value="";$("part-role").value="";clearShape();layerId=made.id;render();openWeld(false);}};
 // Shows the selected part moved away from its neighbors, without and with the underlay. Nothing changes until accepted.
 function closeWeld(){weldView=null;$("weld-panel").hidden=true;}
 function openWeld(asked){
@@ -151,7 +224,6 @@ $("weld-accept").onclick=()=>{if(!weldView||!allowShapeExit())return;const {asse
 function selectLayer(name){if(!allowShapeExit()||!workspaceIdle())return false;clearShape();closeWeld();layerId=name;const l=p.layers.find(l=>l.id===layerId);if(l)anchor=l.anchor.slice();render();return true;}
 $("layer").onchange=$("pose-layer").onchange=e=>{if(!selectLayer(e.target.value))e.target.value=layerId;};
 $("apply-role").onclick=()=>{if(!allowShapeExit()||!workspaceIdle())return;const role=$("edit-role").value.trim();if(commit(q=>L.setRole(q,layerId,role)))msg("役割を更新しました（原画・動作は変更なし）。");};
-for(const [id,target] of [["jump-rig","rig-panel"],["jump-rig-motion","rig-panel"],["jump-recipe","recipe-panel"],["jump-recipe-source","recipe-panel"]])$(id).onclick=()=>{$(target).open=true;};
 $("rename-layer").onclick=()=>{if(commit(q=>L.renameLayer(q,layerId,$("layer-label").value)))msg("部位の名前を変更しました。");};
 $("remove-layer").onclick=()=>{
  if(!layerId||!allowShapeExit()||!workspaceIdle())return;
@@ -247,15 +319,57 @@ function editVariant(erase){try{const pixels=JSON.parse($("variant-data").value|
 $("variant-pixel").onclick=()=>editVariant(false);$("variant-erase").onclick=()=>editVariant(true);
 $("save-variant").onclick=()=>{const name=$("variant-id").value.trim();if(!shapeActive){msg("基本形を読み込むか、形状を描画してください。");return;}if(commit(q=>L.setVariant(q,layerId,name,JSON.parse($("variant-data").value)))){$("shape-source").value=name;shapeBaseline=shapeKey();updateShapeStatus();}};
 $("clear-patch").onclick=()=>commit(q=>{delete q.clips[clipId].frames[fi].patch;return q;});
-$("play-motion").onclick=()=>{stop();$("gap-overlay").width=1;$("gap-info").textContent="再生中";player=Puppet.create(L.compile(p));player.mount(pv,{scale:Math.max(1,Math.min(12,Math.floor(240/Math.max(p.width,p.height))))}).play(clipId);};
+$("play-motion").onclick=()=>{stop();$("gap-overlay").width=1;$("gap-info").textContent="再生中";$("part-overlay").width=1;player=Puppet.create(L.compile(p));player.mount(pv,{scale:poseZoom()}).play(clipId);showStage();watchEnd(player);};
+// A motion that does not loop ends by itself; the play button comes back then.
+function watchEnd(shown){const look=()=>{if(player!==shown)return;if(shown.snapshot().state==="playing")requestAnimationFrame(look);else preview();};requestAnimationFrame(look);}
 $("pause-motion").onclick=preview;
 // Text fields keep their own undo. Buttons, links and the two drawing boards keep their own Space key.
 document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.isComposing||e.altKey)return;
  const el=e.target,typing=el.isContentEditable||el.matches?.("textarea,input:not([type=checkbox]):not([type=file]):not([type=range])"),key=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&!typing&&(key==="z"||key==="y")){e.preventDefault();if(!workspaceIdle())return;if(key==="y"||e.shiftKey)undoRedo(redo,undo);else undoRedo(undo,redo);}
- else if(e.key===" "&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!typing&&!el.closest?.("button,a,summary,select,input,canvas[tabindex]")){e.preventDefault();if(!e.repeat)togglePlay();}
-});window.addEventListener("resize",drawBoard);
+ else if(e.key===" "&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!typing&&!el.closest?.("button,a,summary,select,input,canvas[tabindex]:not(#pose-preview)")){e.preventDefault();if(!e.repeat)togglePlay();}
+});window.addEventListener("resize",()=>{drawBoard();if(player?.snapshot().state!=="playing")preview();});
+// Grab a part on the picture and move it in the selected frame.
+const stage=$("pose-stage"),poseAt=e=>{const b=pv.getBoundingClientRect();return [Math.floor((e.clientX-b.left)*p.width/b.width),Math.floor((e.clientY-b.top)*p.height/b.height)];};
+const poseOf=id=>({dx:0,dy:0,visible:true,flipX:false,flipY:false,variant:"base",...current().poses?.[id]});
+// Keeps the whole part inside the picture.
+function within(l,t,dx,dy){const c=posed(l,t),fit=(d,v,size)=>Math.max(-Math.min(...v),Math.min(size-1-Math.max(...v),d));return c.length?[fit(dx,c.map(q=>q[0]),p.width),fit(dy,c.map(q=>q[1]),p.height)]:[0,0];}
+function movePart(id,t,d,group){return commit(q=>{const f=q.clips[clipId].frames[fi];f.poses??={};f.poses[id]={...t,dx:t.dx+d[0],dy:t.dy+d[1]};return q;},group);}
+stage.onpointerdown=e=>{
+ if(tab!=="motion"||grab||!e.isPrimary||e.button!==0||!allowShapeExit())return;e.preventDefault();pv.focus({preventScroll:true});if(player)preview();
+ const at=poseAt(e),order=current().order??p.layers.map(l=>l.id),id=order.slice().reverse().find(id=>{const t=poseOf(id);return t.visible&&posed(p.layers.find(l=>l.id===id),t).some(([x,y])=>x===at[0]&&y===at[1]);});
+ if(!id){msg(p.layers.length?"この場所に部位はありません。色の付いた部位をつかんでください。":"部位がまだありません。「部位」で追加してください。");return;}
+ if(id!==layerId&&!selectLayer(id))return;
+ grab={id:e.pointerId,layer:p.layers.find(l=>l.id===id),at,pose:poseOf(id),d:[0,0]};stage.dataset.grab="true";stage.setPointerCapture(e.pointerId);
+};
+stage.onpointermove=e=>{
+ if(grab?.id!==e.pointerId)return;const at=poseAt(e),d=within(grab.layer,grab.pose,at[0]-grab.at[0],at[1]-grab.at[1]);if(d[0]===grab.d[0]&&d[1]===grab.d[1])return;grab.d=d;
+ const t={...grab.pose,dx:grab.pose.dx+d[0],dy:grab.pose.dy+d[1]},f=current(),clips={moved:{loop:false,returnToBase:false,frames:[{...f,poses:{...f.poses,[grab.layer.id]:t}}]}};
+ const pixels=E.compile(L.compile({...p,clips})).clips.moved.frames[0].pixels;drawPixels(pv,pixels,poseZoom());drawGaps($("gap-overlay"),pixels,$("show-gaps").checked);outlinePart(t);
+};
+function endGrab(e,keep){if(grab?.id!==e.pointerId)return;const g=grab;grab=null;delete stage.dataset.grab;if(keep&&(g.d[0]||g.d[1])&&movePart(g.layer.id,g.pose,g.d))msg("「"+layerName(g.layer.id)+"」を動かしました。");else preview();}
+stage.onpointerup=e=>endGrab(e,true);stage.onpointercancel=stage.onlostpointercapture=e=>endGrab(e,false);
+pv.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],l=selectedLayer();if(!d||!l||tab!=="motion"||!allowShapeExit())return;e.preventDefault();const t=poseOf(l.id),m=within(l,t,...d);if(m[0]||m[1])movePart(l.id,t,m,["nudge",clipId,fi,l.id].join("/"));};
+// Tabs. Drawing is its own page; this work goes along and comes back with its parts.
+function setTab(name){
+ tab=name;for(const el of document.querySelectorAll("[data-panel]"))el.hidden=el.dataset.panel!==name;Shell.mark(name);try{Shell.write(Shell.TAB,name);}catch{/* 覚えられなくても操作できる */}
+ if(drag)cancelMask();if(name!=="parts")closeWeld();showStage();drawBoard();if(player?.snapshot().state!=="playing")preview();renderShape();
+}
+async function toDraw(){
+ if(requestLink){msg("依頼された動作の制作中です。描く画面は、依頼を終えてから開いてください。");return;}
+ if(!allowShapeExit()||!workspaceIdle())return;
+ try{
+  if(!resume.current().id)resume.detach(true);
+  const saved=await resume.flush();if(!saved&&!confirm("作品を自動保存できていません。進むと、部位と動きが失われます。進みますか？"))return;
+  const {palette,rows,width,height}=p,art=Shell.artKey(p),pair=Shell.read(Shell.PAIR),drawing=Shell.workId("drawing"),motion=saved?resume.current().id:null;
+  Shell.write(Shell.TAB,"parts");
+  if(drawing&&pair?.drawing===drawing&&pair.art===art){Shell.write(Shell.PAIR,{art,drawing,motion});location.assign("index.html");return;}
+  Shell.write("pixel-puppet:draw-open",{version:1,width,height,palette,rows,parts:{},locked:[],clips:{idle:{loop:true,returnToBase:true,frames:[{ms:100,ops:[]}]}}});Shell.write(Shell.PAIR,{art,drawing:null,motion});location.assign("index.html#art");
+ }catch(e){msg("転送失敗: "+T(e));}
+}
+Shell.tabs(name=>{if(name==="draw")toDraw();else setTab(name);});
+for(const id of ["shape-panel","part-more"])$(id).addEventListener("toggle",()=>renderShape());
 async function open(get,keep=true){if(!allowShapeExit())return;const n=++seq;try{const q=await get();const v=q.version===2?await L.seal(q):L.migrate(q);if(n===seq)replace(v,keep);}catch(e){if(n===seq)msg("読み込み拒否: "+T(e));}}
 $("practice-cat").onclick=()=>open(()=>PuppetRig.practice(),false);$("sample").onclick=()=>open(()=>example,false);$("c08").onclick=()=>open(async()=>{const r=await fetch("../examples/c08.json");if(!r.ok)throw Error("C08取得失敗");return r.json();},false);
 $("asset-file").onchange=()=>{const f=$("asset-file").files[0];$("asset-file").value="";if(f)open(async()=>{if(/\.json$/i.test(f.name)){if(f.size>4*1024*1024)throw Error("JSONサイズ超過");return JSON.parse(await f.text());}return PuppetPNG.importPNG(f);});};
@@ -289,7 +403,7 @@ async function checkedWorkspace(q,requireHash,limit){
  // Dirty raw JSON is intentionally allowed to be incomplete; never compile it until Save Shape.
  return {data:{version:1,asset,undo:u,redo:r,selection:s,shape:d},compiled:c};
 }
-function workspaceIdle(){if(drag||shapeDrag){msg("描画操作を終えてから制作セッションを操作してください。");return false;}return true;}
+function workspaceIdle(){if(drag||shapeDrag||grab){msg("描画操作を終えてから制作セッションを操作してください。");return false;}return true;}
 $("workspace-save").onclick=async()=>{
  if(!workspaceIdle())return;
  const n=++seq,snapshot=workspaceSnapshot(),key=JSON.stringify(snapshot);
@@ -328,12 +442,11 @@ $("send-library").onclick=async()=>{if(!allowShapeExit()||!workspaceIdle())retur
 $("save-v2").onclick=async()=>{if(!allowShapeExit())return;try{const source=p,q=await L.seal(source);if(p!==source||!allowShapeExit())throw Error("出力中に素材が変更されました。再度保存してください。");saveJSON(q,q.id+".v2.puppet.json");msg("編集用素材を保存しました");}catch(e){msg(T(e));}};
 $("save-v1").onclick=()=>{if(!allowShapeExit())return;try{saveJSON(L.compile(p),p.id+".v1.puppet.json");msg("組込用素材を保存しました");}catch(e){msg(T(e));}};
 $("save-atlas").onclick=()=>{if(!allowShapeExit())return;try{const a=E.atlas(compiled),c=document.createElement("canvas");c.width=a.width;c.height=a.height;const x=c.getContext("2d"),img=x.createImageData(a.width,a.height);a.pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});x.putImageData(img,0,0);c.toBlob(b=>{if(!b){msg("PNG出力失敗");return;}download(b,"sprites.png");/* WebKit drops one of two back-to-back downloads. */setTimeout(()=>saveJSON(a.metadata,"sprites.json"),400);},"image/png");}catch(e){msg(T(e));}};
-render();
 // Assets are never changed in place, so each one is sealed once and identity is enough to notice an edit.
 const AUTOSAVE_LIMIT=32*1024*1024,sealed=new WeakMap();
 async function autosaveAsset(a){let v=sealed.get(a);if(!v){const asset=await L.seal(a);v={asset,size:JSON.stringify(asset).length};sealed.set(a,v);}return v;}
 async function captureWork(){
- if(drag||shapeDrag)return null;
+ if(drag||shapeDrag||grab)return null;
  const q=workspaceSnapshot(),main=await autosaveAsset(q.asset);let left=AUTOSAVE_LIMIT-main.size-q.shape.raw.length;
  if(left<0)throw Object.assign(Error("project too large"),{userMessage:"作品が大きすぎて自動保存できません。ファイルに保存してください。"});
  // Keep the newest history that fits. Both lists end with the step that is applied next.
@@ -364,7 +477,18 @@ if(location.hash==="#library"){
  }catch(e){if(n===seq)msg("転送失敗: "+T(e));}})();
 }
 
-$("save-gif").onclick=()=>{if(!allowShapeExit())return;try{const g=PuppetGIF.encode(L.compile(p),clipId);download(new Blob([g.bytes],{type:"image/gif"}),p.id+"-"+clipId+".gif");msg("GIF出力: "+g.sourceMs+"ms → "+g.encodedMs+"ms（10ms単位・最短20ms）");}catch(e){msg("GIF出力拒否: "+T(e));}};
+
+function scaleFits(n){return n===1||Math.max(p.width,p.height)*n<=1024;}
+function renderExport(){
+ while(!scaleFits(exportScale))exportScale=exportScale===16?4:1;
+ for(const b of $("export-sizes").children){const n=Number(b.dataset.scale);b.disabled=!scaleFits(n);b.setAttribute("aria-pressed",String(n===exportScale));}
+ $("export-size").textContent=clipName(clipId)+" / "+p.width*exportScale+" × "+p.height*exportScale+" 画素";
+ const use=document.querySelector("input[name=use]:checked").value;for(const el of document.querySelectorAll("[data-use]"))el.hidden=el.dataset.use!==use;
+}
+$("export-sizes").onclick=e=>{const n=Number(e.target.dataset?.scale);if(n){exportScale=n;renderExport();}};
+for(const el of document.querySelectorAll("input[name=use]"))el.onchange=renderExport;
+$("save-gif").onclick=()=>{if(!allowShapeExit())return;try{const g=PuppetGIF.encode(L.compile(p),clipId,exportScale);download(new Blob([g.bytes],{type:"image/gif"}),p.id+"-"+clipId+".gif");msg("GIF を保存しました（"+g.width+"×"+g.height+"、"+g.sourceMs+"ms → "+g.encodedMs+"ms、10ms単位・最短20ms）。");}catch(e){msg("GIF出力拒否: "+T(e));}};
+$("save-frame").onclick=()=>{if(!allowShapeExit())return;const c=document.createElement("canvas"),small=document.createElement("canvas");drawPixels(small,compiled.clips[clipId].frames[fi].pixels,1);c.width=p.width*exportScale;c.height=p.height*exportScale;const g=c.getContext("2d");g.imageSmoothingEnabled=false;g.drawImage(small,0,0,c.width,c.height);c.toBlob(b=>{if(!b){msg("PNG出力失敗");return;}download(b,p.id+"-"+clipId+"-"+(fi+1)+".png");msg("選んだコマの画像を保存しました。");},"image/png");};
 
 $("combine-clips").onclick=()=>{if(!allowShapeExit())return;const a=$("combine-a").value,b=$("combine-b").value,mode=$("combine-mode").value;createClip((q,name)=>L.combine(q,a,b,mode,name));};
 
@@ -373,7 +497,7 @@ function stopProposal(){proposalPlayer?.destroy();proposalPlayer=null;}
 function invalidateProposal(){
  proposalSerial++;proposals.cancel();stopProposal();proposalView=null;$("proposal-preview").hidden=true;$("proposal-accept").disabled=true;
 }
-function proposalReady(){return !shapeDirty()&&!drag&&!shapeDrag;}
+function proposalReady(){return !shapeDirty()&&!drag&&!shapeDrag&&!grab;}
 function proposalFrame(){
  stopProposal();if(!proposalView)return;
  const v=proposalView,frame=v.frames[proposalIndex],z=Math.max(1,Math.min(12,Math.floor(200/Math.max(p.width,p.height))));
@@ -574,7 +698,7 @@ function renderRequestGuide(){
     $("clip-id").value=m.name;$("clip-id").dispatchEvent(new Event("input"));
     if([...$("recipe-kind").options].some(o=>o.value===m.name)){$("recipe-kind").value=m.name;$("recipe-kind").dispatchEvent(new Event("change"));}
    }
-   $("stage-motion").scrollIntoView({block:"start"});
+   setTab("motion");$("motion-more").open=!cl;(cl?$("clip"):$("clip-id")).focus();
   };
   row.append(label,use);host.append(row);
  }
@@ -603,3 +727,16 @@ $("request-guide-return").onclick=async()=>{
  finally{requestReturning=false;renderRequestGuide();}
 };
 window.addEventListener("pagehide",()=>requestLink?.dispose());
+// Opening: the tab named in the address, then the one used last. A picture without parts starts with its parts.
+(()=>{
+ const named=location.hash.slice(1),last=Shell.read(Shell.TAB),names=["parts","motion","export"];
+ render();setTab(names.includes(named)?named:requestLink?"motion":names.includes(last)?last:"motion");
+})();
+// A picture redrawn on the drawing page comes back into this work, as one step that can be undone.
+if(location.hash==="#update"){
+ history.replaceState(null,"",location.pathname+location.search);
+ (async()=>{
+  const u=Shell.read("pixel-puppet:draft-update");Shell.write("pixel-puppet:draft-update",null);await resume.started;if(!u)return;
+  if(commit(q=>L.repaint(q,u.palette,u.rows.flatMap(r=>Array.from(r,v=>parseInt(v,16))))))msg("描き直した絵を反映しました。部位と動きはそのまま使えます。");
+ })();
+}
