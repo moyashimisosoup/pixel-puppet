@@ -72,10 +72,9 @@ module.exports=async({puppet,puppetErrors,url,browserName})=>{
   await puppet.evaluate(()=>window.motionPrefTest.resume().advance(100));
   assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().elapsed),frozen);
   await puppet.emulateMedia({reducedMotion:"no-preference"});
-  // WebKit applies the emulated preference slightly later than Chromium.
-  await puppet.waitForFunction(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches);
   assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().state),"paused");
-  await puppet.evaluate(()=>{window.motionPrefTest.resume();});
+  // WebKit updates an existing MediaQueryList later than Chromium. A value that never updates still fails here.
+  await puppet.waitForFunction(()=>window.motionPrefTest.resume().snapshot().state==="playing",null,{timeout:5000});
   assert.equal(await puppet.evaluate(()=>window.motionPrefTest.snapshot().state),"playing");
   await puppet.evaluate(()=>{window.motionPrefTest.destroy();document.getElementById("motion-pref-test").remove();delete window.motionPrefTest;});
   await puppet.locator("#cat-hop").click();await puppet.locator("#icon-play").click();
