@@ -27,7 +27,7 @@ function render(){
  $("drawing-history").textContent="戻す "+hist.undo+" / やり直す "+hist.redo+"（合計最大64）";
  syncPalette(s);resume?.notify();
 }
-function run(fn){try{if(drag)finish(false);seq++;fn();status("準備完了");render();}catch(e){status("操作拒否: "+e.message);render();}}
+function run(fn){try{if(drag)finish(false);seq++;fn();status("準備完了");render();}catch(e){status("操作拒否: "+PuppetMessages.text(e));render();}}
 function locate(e){const r=board.getBoundingClientRect(),s=draft.snapshot();return [Math.max(0,Math.min(s.width-1,Math.floor((e.clientX-r.left)/r.width*s.width))),Math.max(0,Math.min(s.height-1,Math.floor((e.clientY-r.top)/r.height*s.height)))];}
 function action(x,y){if(tool==="fill")draft.fill(x,y,selected);else if(tool==="pick"){selected=draft.pick(x,y);if(selected)$("color").value=draft.snapshot().palette[selected].slice(0,7);}else draft.paint(x,y,tool==="eraser"?0:selected);}
 function finish(commit){
@@ -50,14 +50,14 @@ $("flip-x").onclick=()=>run(()=>draft.flip("x"));$("flip-y").onclick=()=>run(()=
 $("add-color").onclick=()=>run(()=>{selected=draft.addColor($("color").value+"ff");});
 $("set-color").onclick=()=>run(()=>draft.setColor(selected,$("color").value+"ff"));
 $("grid").onchange=render;board.onfocus=render;board.onblur=render;window.addEventListener("resize",render);
-async function open(get){finish(false);const n=++seq;status("読み込み中");try{const p=await get();if(n!==seq)return;resume.flush();draft.fork(p);cursor=[0,0];selected=1;resume.detach(true);status("原画を新規下書きに複製しました。元素材は変更していません。");render();}catch(e){if(n===seq)status("読み込み拒否: "+e.message);}}
+async function open(get){finish(false);const n=++seq;status("読み込み中");try{const p=await get();if(n!==seq)return;resume.flush();draft.fork(p);cursor=[0,0];selected=1;resume.detach(true);status("原画を新規下書きに複製しました。元素材は変更していません。");render();}catch(e){if(n===seq)status("読み込み拒否: "+PuppetMessages.text(e));}}
 $("file").onchange=()=>{const f=$("file").files[0];$("file").value="";if(f)open(async()=>{if(/\.json$/i.test(f.name)){if(f.size>4*1024*1024)throw Error("JSONが大きすぎます");return JSON.parse(await f.text());}return PuppetPNG.importPNG(f);});};
 $("cat").onclick=()=>open(async()=>{const r=await fetch("../examples/c08.json");if(!r.ok)throw Error("C08取得失敗");return r.json();});
 function download(b,name){const a=document.createElement("a"),url=URL.createObjectURL(b);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-$("send-motion").onclick=async()=>{try{const asset=draft.asset();await resume.flush();sessionStorage.setItem("pixel-puppet:draft-transfer",JSON.stringify(asset));location.assign("motion.html#draft");}catch(e){status("転送失敗: "+e.message+"。JSON保存を利用してください。");}};
-$("checkpoint-save").onclick=()=>{try{if(drag)finish(false);PuppetCheckpoint.store(localStorage,"drawing",draft.asset());status("下書きを端末に保存しました");}catch(e){status("端末保存失敗: "+e.message);}};
-$("checkpoint-load").onclick=()=>{try{const p=PuppetCheckpoint.read(localStorage,"drawing");if(!p)throw Error("保存された下書きがありません");if(drag)finish(false);seq++;resume.flush();draft.fork(p);cursor=[0,0];selected=1;resume.detach(true);render();status("端末の下書きを復元しました");}catch(e){status("復元失敗: "+e.message);}};
-$("checkpoint-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"drawing");status("端末の下書き保存を消去しました");}catch(e){status("消去失敗: "+e.message);}};
+$("send-motion").onclick=async()=>{try{const asset=draft.asset();await resume.flush();sessionStorage.setItem("pixel-puppet:draft-transfer",JSON.stringify(asset));location.assign("motion.html#draft");}catch(e){status("転送失敗: "+PuppetMessages.text(e)+"。JSON保存を利用してください。");}};
+$("checkpoint-save").onclick=()=>{try{if(drag)finish(false);PuppetCheckpoint.store(localStorage,"drawing",draft.asset());status("下書きを端末に保存しました");}catch(e){status("端末保存失敗: "+PuppetMessages.text(e));}};
+$("checkpoint-load").onclick=()=>{try{const p=PuppetCheckpoint.read(localStorage,"drawing");if(!p)throw Error("保存された下書きがありません");if(drag)finish(false);seq++;resume.flush();draft.fork(p);cursor=[0,0];selected=1;resume.detach(true);render();status("端末の下書きを復元しました");}catch(e){status("復元失敗: "+PuppetMessages.text(e));}};
+$("checkpoint-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"drawing");status("端末の下書き保存を消去しました");}catch(e){status("消去失敗: "+PuppetMessages.text(e));}};
 $("save-json").onclick=()=>run(()=>download(new Blob([JSON.stringify(draft.asset(),null,2)],{type:"application/json"}),"draft.puppet.json"));
 $("save-png").onclick=()=>run(()=>{draft.asset();preview.toBlob(b=>{if(b)download(b,"draft.png");},"image/png");});
 render();
@@ -82,11 +82,11 @@ function restoreDrawing(v){
 function applyDrawing(v){
  const t=v.selection,s=v.history.current;draft.restoreWorkspace(v.history);seq++;selected=t.selected;cursor=t.cursor.slice();selectTool(t.tool);$("grid").checked=t.grid;$("color").value=t.color;$("width").value=s.width;$("height").value=s.height;render();
 }
-$("drawing-work-save").onclick=()=>{try{PuppetCheckpoint.store(localStorage,"drawing-work",drawingWorkspace());status("制作セッションを端末に保存しました");}catch(e){status("制作セッション保存失敗: "+e.message);}};
-$("drawing-work-load").onclick=()=>{try{const v=PuppetCheckpoint.read(localStorage,"drawing-work");if(!v)throw Error("保存された制作セッションがありません");restoreDrawing(v);}catch(e){status("制作セッション復元失敗: "+e.message);}};
-$("drawing-work-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"drawing-work");status("制作セッション保存を消去しました");}catch(e){status("消去失敗: "+e.message);}};
-$("drawing-work-export").onclick=()=>{try{const data=JSON.stringify({format:"pixel-puppet-drawing-workspace",version:1,workspace:drawingWorkspace()});if(new TextEncoder().encode(data).length>drawingLimit)throw Error("4MiB上限");download(new Blob([data],{type:"application/json"}),"drawing-workspace.json");status("制作セッションJSONを出力しました");}catch(e){status("出力失敗: "+e.message);}};
-$("drawing-work-file").onchange=async()=>{const file=$("drawing-work-file").files[0];$("drawing-work-file").value="";if(!file)return;const token=++seq;try{if(file.size>drawingLimit)throw Error("4MiB上限");const v=JSON.parse(await file.text());if(token!==seq||drag)throw Error("操作中のため再試行してください");if(!exactDrawing(v,["format","version","workspace"])||v.format!=="pixel-puppet-drawing-workspace"||v.version!==1)throw Error("不正な制作セッション形式");if(confirm("現在の制作セッションを置き換えますか？"))restoreDrawing(v.workspace);}catch(e){if(token===seq)status("取込失敗: "+e.message);}};
+$("drawing-work-save").onclick=()=>{try{PuppetCheckpoint.store(localStorage,"drawing-work",drawingWorkspace());status("制作セッションを端末に保存しました");}catch(e){status("制作セッション保存失敗: "+PuppetMessages.text(e));}};
+$("drawing-work-load").onclick=()=>{try{const v=PuppetCheckpoint.read(localStorage,"drawing-work");if(!v)throw Error("保存された制作セッションがありません");restoreDrawing(v);}catch(e){status("制作セッション復元失敗: "+PuppetMessages.text(e));}};
+$("drawing-work-clear").onclick=()=>{try{PuppetCheckpoint.clear(localStorage,"drawing-work");status("制作セッション保存を消去しました");}catch(e){status("消去失敗: "+PuppetMessages.text(e));}};
+$("drawing-work-export").onclick=()=>{try{const data=JSON.stringify({format:"pixel-puppet-drawing-workspace",version:1,workspace:drawingWorkspace()});if(new TextEncoder().encode(data).length>drawingLimit)throw Error("4MiB上限");download(new Blob([data],{type:"application/json"}),"drawing-workspace.json");status("制作セッションJSONを出力しました");}catch(e){status("出力失敗: "+PuppetMessages.text(e));}};
+$("drawing-work-file").onchange=async()=>{const file=$("drawing-work-file").files[0];$("drawing-work-file").value="";if(!file)return;const token=++seq;try{if(file.size>drawingLimit)throw Error("4MiB上限");const v=JSON.parse(await file.text());if(token!==seq||drag)throw Error("操作中のため再試行してください");if(!exactDrawing(v,["format","version","workspace"])||v.format!=="pixel-puppet-drawing-workspace"||v.version!==1)throw Error("不正な制作セッション形式");if(confirm("現在の制作セッションを置き換えますか？"))restoreDrawing(v.workspace);}catch(e){if(token===seq)status("取込失敗: "+PuppetMessages.text(e));}};
 resume=PuppetResume.mount({kind:"drawing",message:status,epoch:()=>seq,ready:()=>!drag,
  signature:()=>[draft.revision()],
  capture:()=>{if(drag)return null;const s=draft.snapshot();return {title:s.width+" × "+s.height+" px の絵",data:drawingWorkspace()};},

@@ -3,7 +3,7 @@
 const fs=require("node:fs"),path=require("node:path"),cp=require("node:child_process"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,"..");
 const files=Object.freeze([
- "index.html","src/core.js","src/runtime.js","src/demo.js","src/png.js","src/draft.js","src/layers.js","src/checkpoint.js","src/project-store.js","src/shape-draft.js","src/gif.js","src/proposal.js","src/rig.js","src/image-request.js","src/image-link.js","src/pixelize.js","src/style-convert.js","src/image-stamps.js","src/animation-request.js","src/animation-stamps.js","src/pixel-ui.js","src/pixel-ui.css",
+ "index.html","src/core.js","src/runtime.js","src/demo.js","src/png.js","src/draft.js","src/layers.js","src/checkpoint.js","src/project-store.js","src/messages.js","src/shape-draft.js","src/gif.js","src/proposal.js","src/rig.js","src/image-request.js","src/image-link.js","src/pixelize.js","src/style-convert.js","src/image-stamps.js","src/animation-request.js","src/animation-stamps.js","src/pixel-ui.js","src/pixel-ui.css",
  "studio/index.html","studio/studio.css","studio/studio.js","studio/resume.js","studio/motion.html","studio/motion.js","studio/image-request.html","studio/image-request.js","studio/style.html","studio/style.js","examples/image-request.html","studio/animation-request.html","studio/animation-request.js","examples/animation-request.html",
  "examples/c08.json","examples/runtime.html","examples/import.html","examples/ui-kit.html","examples/ui-kit.js",
  "library/index.html","library/library.js","library/catalog.json","library/spark.puppet.json","library/heart.puppet.json","library/chest.puppet.json"

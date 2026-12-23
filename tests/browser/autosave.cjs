@@ -15,7 +15,7 @@ module.exports=async({puppet,url,browser})=>{
   // Draw -> animate -> draw -> animate without waiting for the timer.
   await puppet.locator("#send-motion").click();await puppet.getByText("描画した原画を転送しました。").waitFor();
   const board=puppet.locator("#mask-board"),box=await board.boundingBox();await board.click({position:{x:box.width*.5/16,y:box.height*.5/16}});
-  await puppet.locator("#add-part").click();await puppet.locator("#add-clip").click();await puppet.locator("#dy").fill("1");await puppet.locator("#apply-pose").click();
+  await puppet.locator("#add-part").click();await puppet.locator("#add-clip").click();await puppet.locator("#dy").fill("1");
   await puppet.getByRole("link",{name:"描く",exact:true}).click();await restored(puppet);
   assert.deepEqual(await readPixel(0,0),INK);assert.deepEqual(await readPixel(1,0),INK);
   await puppet.getByRole("link",{name:"動かす →"}).click();await restored(puppet);

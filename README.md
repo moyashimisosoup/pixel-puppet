@@ -61,7 +61,7 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - 別部位の確定済み姿勢動作を同時合成、または順次合成。原画・元動作を保持し、既存の整数画素コンパイルで検証。[合成仕様](docs/MOTION_COMPOSITION.md)。
 
 ## E16 Drawing Studio 制作セッション（評価）
-- 原画・Undo/Redo・ツール・選択色・カーソル・グリッドを別枠で保存/復元、JSON持ち運び。全履歴を検証後に復元。描く画面と動かす画面は[自動保存](docs/AUTOSAVE.md)に対応。同期なし。[仕様](docs/DRAWING_WORKSPACE.md)。
+- 原画・Undo/Redo・ツール・選択色・カーソル・グリッドを別枠で保存/復元、JSON持ち運び。全履歴を検証後に復元。描く画面と動かす画面は[自動保存](docs/AUTOSAVE.md)に対応。同期なし。部位と動作の改名・削除は[編集の仕様](docs/MOTION_EDITING.md)。[仕様](docs/DRAWING_WORKSPACE.md)。
 
 ## E17 AI動作提案（ローカル評価）
 - Motion Studioの任意パネルで制作情報JSONを出力し、追加動作の提案JSONを検証・コマ確認・再生・明示採用。既存素材と原画を維持し、期限・元素材ハッシュ・重複IDを検査。外部AI接続なし。[仕様](docs/LOCAL_MOTION_PROPOSAL.md)。

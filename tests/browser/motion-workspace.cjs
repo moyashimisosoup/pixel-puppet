@@ -9,7 +9,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await wboard.click({position:{x:wb.width*1.5/8,y:wb.height*1.5/8}});
   await puppet.locator("#add-part").click();await puppet.locator("#add-clip").click();
   await puppet.locator("#add-frame").click();
-  await puppet.locator("#ms").fill("350");await puppet.locator("#apply-duration").click();
+  await puppet.locator("#ms").fill("350");
   await puppet.locator("#motion-undo").click();
   await puppet.locator("#frames button").nth(1).click();
   await puppet.locator("#checkpoint-save").click();await puppet.getByText("動作素材を端末に保存しました").waitFor();
@@ -36,7 +36,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#ms").inputValue(),"350");
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#ms").inputValue(),"100");
   await puppet.evaluate(()=>{const q=PuppetCheckpoint.read(localStorage,"motion-work");q.undo[0].originalHash="sha256:"+"0".repeat(64);PuppetCheckpoint.store(localStorage,"motion-work",q);});
-  await puppet.locator("#workspace-load").click();await puppet.getByText(/制作セッション復元失敗: original hash mismatch/).waitFor();
+  await puppet.locator("#workspace-load").click();await puppet.getByText(/制作セッション復元失敗: 原画の照合に失敗しました/).waitFor();
   assert.equal(await puppet.locator("#clip").inputValue(),"wave");assert.equal(await puppet.locator("#ms").inputValue(),"100");
   await puppet.locator("#workspace-clear").click();await puppet.locator("#workspace-load").click();await puppet.getByText(/保存された制作セッションがありません/).waitFor();
   assert.ok(await puppet.evaluate(()=>PuppetCheckpoint.read(localStorage,"motion")));

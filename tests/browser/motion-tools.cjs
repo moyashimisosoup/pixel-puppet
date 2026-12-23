@@ -12,7 +12,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,0),[52,73,63,255]);
   await puppet.locator("#frames button").last().click();assert.deepEqual(await posePixel(1,1),[52,73,63,255]);
   await puppet.locator("#clip-id").fill("walk");await puppet.locator("#template").selectOption("walk");await puppet.locator("#add-template").click();
-  await puppet.getByText(/walk requires step variant/).waitFor();assert.equal(await puppet.locator("#clip").inputValue(),"breath");
+  await puppet.getByText(/足踏みには、形状「step」が必要です/).waitFor();assert.equal(await puppet.locator("#clip").inputValue(),"breath");
   assert.deepEqual(puppetErrors,[]);
   console.log("E13 new template UI PASS");
   await tm.click({position:{x:tbox.width*5.5/8,y:tbox.height*1.5/8}});await puppet.locator("#part-id").fill("other");await puppet.locator("#add-part").click();
@@ -40,7 +40,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.locator("#proposal-prepare").click();await puppet.getByText("検証済み。まだ作品には追加していません。").waitFor();
   await puppet.locator("#proposal-accept").click();await puppet.getByText(/採用しました（編集状態のみ・未保存）/).waitFor();assert.equal(await puppet.locator("#clip").inputValue(),"ai-ear");assert.deepEqual(await posePixel(1,0),[52,73,63,255]);
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=ai-ear]").count(),0);
-  await puppet.locator("#proposal-prepare").click();await puppet.getByText(/request already accepted/).waitFor();
+  await puppet.locator("#proposal-prepare").click();await puppet.getByText(/この提案はすでに採用しています/).waitFor();
   assert.deepEqual(puppetErrors,[]);console.log("E17 local proposal context, exact preview, playback, cancel, invalidation, explicit adoption and replay refusal PASS");
   await puppet.locator("#clip").selectOption("breath");await puppet.locator("#rig-panel summary").click();
   await puppet.locator('#rig-links select[data-child="other"]').selectOption("ear");
@@ -51,7 +51,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.locator("#frames button").last().click();assert.deepEqual(await posePixel(1,1),[52,73,63,255]);assert.deepEqual(await posePixel(5,1),[52,73,63,255]);
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#clip option[value=linked-breath]").count(),0);await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#clip option[value=linked-breath]").count(),1);
   await puppet.locator("#clip").selectOption("breath");assert.equal(await puppet.locator('#rig-links select[data-child="other"]').inputValue(),"ear");
-  await puppet.locator('#rig-links select[data-child="ear"]').selectOption("other");await puppet.getByText(/cyclic parent links/).waitFor();assert.equal(await puppet.locator('#rig-links select[data-child="ear"]').inputValue(),"");
+  await puppet.locator('#rig-links select[data-child="ear"]').selectOption("other");await puppet.getByText(/親子関係が循環しています/).waitFor();assert.equal(await puppet.locator('#rig-links select[data-child="ear"]').inputValue(),"");
   assert.equal(await puppet.locator('#rig-links select[data-child="other"]').inputValue(),"ear");
   assert.deepEqual(puppetErrors,[]);console.log("E20 linked motion UI: parent movement, exact child pixels, return-to-base, undo/redo and cycle refusal PASS");
   await puppet.locator("#rig-clear").click();assert.equal(await puppet.locator('#rig-links select[data-child="other"]').inputValue(),"");
@@ -64,7 +64,7 @@ module.exports=async({puppet,puppetErrors,url})=>{
   await puppet.locator("#clip").selectOption("breath");await puppet.locator("#clip-id").fill("linked-again");await puppet.locator("#rig-bake").click();await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(5,0),[52,73,63,255]);
   await puppet.locator("#sample").click();await puppet.getByText("素材を読み込みました",{exact:true}).waitFor();assert.equal(await puppet.locator("#rig-links select").count(),0);
   await puppet.locator("#asset-file").setInputFiles({name:"rig.json",mimeType:"application/json",buffer:rigBytes});await puppet.getByText("素材を読み込みました",{exact:true}).waitFor();await puppet.waitForFunction(()=>document.querySelector('#rig-links select[data-child="other"]')?.value==="ear");
-  const badRig=JSON.parse(rigBytes);badRig.rigLinks.push(["ear","other"]);await puppet.locator("#asset-file").setInputFiles({name:"bad-rig.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(badRig))});await puppet.getByText(/読み込み拒否: cyclic parent links/).waitFor();assert.equal(await puppet.locator('#rig-links select[data-child="other"]').inputValue(),"ear");
+  const badRig=JSON.parse(rigBytes);badRig.rigLinks.push(["ear","other"]);await puppet.locator("#asset-file").setInputFiles({name:"bad-rig.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(badRig))});await puppet.getByText(/読み込み拒否: 親子関係が循環しています/).waitFor();assert.equal(await puppet.locator('#rig-links select[data-child="other"]').inputValue(),"ear");
   await puppet.locator("#workspace-clear").click();
   assert.deepEqual(puppetErrors,[]);console.log("E21 saved rig links, metadata-only edit, undo, workspace reload, repeat bake, asset isolation and corrupt JSON rejection PASS");
   await puppet.locator("#clip").selectOption("breath");await puppet.locator("#frames button").first().click();

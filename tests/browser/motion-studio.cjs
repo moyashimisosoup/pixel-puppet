@@ -11,7 +11,7 @@ module.exports=async({puppet,puppetErrors,url,browserName})=>{
   await puppet.locator("#add-part").click();
   assert.equal(await puppet.locator("#layer").inputValue(),"ear");
   await puppet.locator("#add-clip").click();assert.equal(await puppet.locator("#clip").inputValue(),"wave");
-  await puppet.locator("#dx").fill("1");await puppet.locator("#apply-pose").click();
+  await puppet.locator("#dx").fill("1");
   const posePixel=(x,y)=>puppet.locator("#pose-preview").evaluate((c,p)=>Array.from(c.getContext("2d").getImageData(p[0],p[1],1,1).data),[x,y]);
   assert.deepEqual(await posePixel(1,1),[0,0,0,0]);assert.deepEqual(await posePixel(2,1),[52,73,63,255]);
   await puppet.locator("#add-frame").click();await puppet.locator("#base-frame").click();
@@ -24,7 +24,7 @@ module.exports=async({puppet,puppetErrors,url,browserName})=>{
   assert.equal(await puppet.locator("#frames button").nth(0).getAttribute("aria-pressed"),"true");
   assert.deepEqual(await posePixel(2,1),[52,73,63,255]);await puppet.keyboard.press("End");
   assert.equal(await puppet.locator("#frames button").nth(1).getAttribute("aria-pressed"),"true");
-  await puppet.locator("#return").check();await puppet.locator("#clip-options").click();
+  await puppet.locator("#return").check();
   await puppet.locator("#motion-undo").click();assert.equal(await puppet.locator("#return").isChecked(),false);
   await puppet.locator("#motion-redo").click();assert.equal(await puppet.locator("#return").isChecked(),true);
   const dl2=puppet.waitForEvent("download");await puppet.locator("#save-v2").click();const d2=await dl2,v2=JSON.parse(fs.readFileSync(await d2.path(),"utf8"));
