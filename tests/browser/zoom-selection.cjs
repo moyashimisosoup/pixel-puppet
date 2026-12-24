@@ -54,6 +54,9 @@ module.exports=async({puppet,puppetErrors,url,browser,browserName})=>{
   await $("clear-mask").click();await $("mask-kind").selectOption("lasso");await trace([[14,3],[50,3],[50,32],[14,32],[14,4]]);assert.equal(await size(),head-person.rows.slice(33).join("").split("1").length+1);
   await $("clear-mask").click();await $("mask-kind").selectOption("rect");await trace([[10,0],[54,40]]);await $("mask-op").selectOption("subtract");await $("mask-kind").selectOption("flood");await trace([[21,39]]);assert.equal(await size(),head);
   await $("part-id").fill("head");await $("add-part").click();await puppet.evaluate(()=>closeWeld());await $("mask-invert").click();assert.equal(await size(),person.rows.join("").split("2").length-1);
+  // A finished autosave must not move the board under the pointer, even with a wide font.
+  const wide=await puppet.addStyleTag({content:"body,body *{font-family:monospace!important}"}),tops=await puppet.evaluate(()=>{const e=document.getElementById("autosave-status"),text=e.textContent,state=e.dataset.state,out=["保存しています","自動保存しました（12/24 16:55）"].map(t=>{e.dataset.state="saved";e.textContent=t;return document.getElementById("mask-board").getBoundingClientRect().top;});e.textContent=text;e.dataset.state=state;return out;});
+  assert.equal(tops[0],tops[1]);await wide.evaluate(e=>e.remove());
   // A tapped Space over the board still plays when nothing has the focus.
   await puppet.evaluate(()=>document.activeElement.blur());await puppet.mouse.move(...await cell(5,5));await puppet.keyboard.press("Space");assert.equal(await puppet.evaluate(()=>player?.snapshot().state),"playing");
   assert.deepEqual(puppetErrors,[]);console.log("A5 part selection on the motion page PASS");
