@@ -27,7 +27,7 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - v2復元、組込v1、シートPNG/JSONを出力。未実装・制約は仕様書参照。
 
 ## E3e 制作ワークフロー・E4導入準備（実験）
-- 描画から動作制作へ直接転送、前後コマ差分、部位形状、簡単な動作テンプレート。
+- 描画から動作制作へ直接転送、前後コマ差分、部位形状、簡単な動作テンプレート。継ぎ目の下地とすき間の表示。
 - [連携ガイド](docs/INTEGRATION_GUIDE.md)・`node tools/build-consumer.cjs NEW_OUTPUT_DIR` で固定commit・SHA-256付き独立評価パッケージ。正式配布ではない。
 
 ## E4–E6 共通利用（評価）
@@ -40,13 +40,14 @@ E1独立移植の初期版。App Factory [Issue #54](https://github.com/moyashim
 - [公開前の確認事項](docs/RELEASE_READINESS.md)・`node tools/stage-web.cjs NEW_OUTPUT_DIR`：許可リスト付き隔離Web評価ビルド。正式公開ではない。
 
 ## 開発・検証
-Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
+Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm install --no-save --no-package-lock playwright@1.56.1`、`npx playwright install chromium`、`node tests/browser-smoke.cjs`。詳しくは[試験の動かし方](docs/TESTING.md)。静的HTTPサーバーでindex.htmlを開く（file://ではJSON読み込みが制限され得る）。依存は検収用のみ。外部APIや画像送信なし。
 
 - [独立設計](docs/DESIGN.md)・[ロードマップ](docs/ROADMAP.md)・[移植元と検証](docs/MIGRATION.md)
 - [E1設計](docs/E1.md)・[先行技術構想](docs/CONCEPT.md)
 - [コア](src/core.js)・[C08例](examples/c08.json)
 
-公開リポジトリであることとOSSライセンスの付与は別。正式ライセンスは未決定。既存コード・素材の権利と第三者ライセンスを確認してから決定する。
+## ライセンス
+プログラムのコードは [MIT ライセンス](LICENSE)で使えます。絵と文書は対象外です。範囲は [ASSETS.md](ASSETS.md) に書いています。
 
 ## E9–E13 制作管理と組込み（評価）
 - Motion Studioの実画素タイムライン、形状下書き保護、制作セッション保存/復元とJSON持ち運び。
@@ -61,7 +62,7 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - 別部位の確定済み姿勢動作を同時合成、または順次合成。原画・元動作を保持し、既存の整数画素コンパイルで検証。[合成仕様](docs/MOTION_COMPOSITION.md)。
 
 ## E16 Drawing Studio 制作セッション（評価）
-- 原画・Undo/Redo・ツール・選択色・カーソル・グリッドを別枠で保存/復元、JSON持ち運び。全履歴を検証後に復元。自動保存/同期なし。[仕様](docs/DRAWING_WORKSPACE.md)。
+- 原画・Undo/Redo・ツール・選択色・カーソル・グリッドを別枠で保存/復元、JSON持ち運び。全履歴を検証後に復元。描く画面と動かす画面は[自動保存](docs/AUTOSAVE.md)に対応。同期なし。部位と動作の改名・削除は[編集の仕様](docs/MOTION_EDITING.md)。[仕様](docs/DRAWING_WORKSPACE.md)。
 
 ## E17 AI動作提案（ローカル評価）
 - Motion Studioの任意パネルで制作情報JSONを出力し、追加動作の提案JSONを検証・コマ確認・再生・明示採用。既存素材と原画を維持し、期限・元素材ハッシュ・重複IDを検査。外部AI接続なし。[仕様](docs/LOCAL_MOTION_PROPOSAL.md)。
@@ -82,11 +83,13 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - 隣接姿勢間の移動を整数画素で補間し、新規動作として生成。等速/加速/減速、総時間・原画・元動作保持。[仕様](docs/INTEGER_TWEEN.md)。
 
 ## E23–E24 はじめての動作制作（評価）
-1. [Motion Studio](studio/motion.html) の「すぐ動かせる猫」で部位設定済みの練習素材を開く。
-2. 「レシピへ進む」→ 呼吸などを選び、役割・親子連動を確認して「名前を自動で付けて試写」。足踏みは異なる足2部位を指定する。
-3. 試写でコマ送り・再生し、「この動作を追加」。元の原画・動作は維持される。
-4. 「5 保存」で編集用v2 JSON（作品）または制作セッション（履歴を含む）を保存。GIF・組込用v1は用途別に出力する。
-5. 再開時はv2 JSONを素材欄に取り込むか、制作セッションを復元する。
+1. [Motion Studio](studio/motion.html) の右上の「作品」から「すぐ動かせる猫」を選び、部位を設定済みの練習素材を開きます。
+2. 「動き」で、呼吸などの動きを選びます。選んだ動きは作品に追加され、すぐに再生されます。元の原画と動作は残ります。
+3. 大きさとテンポをつまみで変えます。コマを選ぶと、部位を絵の上でつかんで動かせます。
+4. 「書き出す」で用途を選び、GIF、組込用のファイル、編集データを保存します。
+5. 作品は自動で保存されます。続きは「作品」から開きます。
+
+4つのタブの構成は[画面の構成](docs/SCREENS.md)にまとめています。
 
 [動作レシピ仕様](docs/MOTION_RECIPES.md)。試作品であり、Pages・正式配布・実機検収は未完。練習猫の形状は合成例で、任意素材の自動部位分割や美しい動きの保証はない。
 

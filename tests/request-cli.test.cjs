@@ -31,6 +31,19 @@ test("E28b static PNG roundtrip, v2 animation input and strict requests",async()
   const ar=await R.fromProject(aq,await L.seal(source)),ap=await A.verifyResult(aq,JSON.stringify(ar));assert.deepEqual(E.compile(ap).clips.walk,E.compile(L.compile(source)).clips.walk);
   await assert.rejects(()=>R.fromPNG(aq,Buffer.alloc(1),"nearest",128),/image request/);
   assert.throws(()=>R.issue("image",{...spec,kind:"custom",extra:"x"}),/invalid/);
-  fs.unlinkSync(f("image/original.png"));fs.symlinkSync(f("image/request.json"),f("image/original.png"));await assert.rejects(()=>R.verify(f("image")),/input file/);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+test("E28b symlinked bundle files are refused",async t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"pixel-request-")),f=n=>path.join(tmp,n);
+ try{
+  const q=R.issue("image",{...spec,kind:"custom"});await R.createBundle(f("image"),q,await R.generate(q,"butterfly"));await R.verify(f("image"));
+  fs.unlinkSync(f("image/original.png"));
+  try{fs.symlinkSync(f("image/request.json"),f("image/original.png"));}
+  catch(e){
+   // Windows without Developer Mode cannot create symlinks. CI must always run this check.
+   if(e.code==="EPERM"&&!process.env.CI){t.skip("symlink を作る権限がない環境のため省略（CI では必ず実行）");return;}
+   throw e;
+  }
+  await assert.rejects(()=>R.verify(f("image")),/input file/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

@@ -46,3 +46,6 @@ Add src/animation-request.js, src/animation-stamps.js, studio/animation-request.
 
 ## E30a delta
 Add src/style-convert.js, studio/style.html and studio/style.js to the internal rehearsal allowlist (44 payload paths). Cat pose files are not bundled. No rights or deployment grant.
+
+## Code license decision (2026-12-24)
+The owner chose MIT for program code only. Artwork, including pixel data embedded in source files, and docs/ are excluded (LICENSE, ASSETS.md). The rights inventory above stays open for artwork. No publication or deployment approval.

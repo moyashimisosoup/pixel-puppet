@@ -18,6 +18,7 @@ test("bob and sway use absolute integer poses; bounds and locks remain guarded",
 test("evaluation package is pinned, hashed and works outside source tree",()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"puppet-consumer-")),out=path.join(tmp,"package");
  try{const {build}=require("../tools/build-consumer.cjs"),m=build(out);assert.match(m.sourceCommit,/^[a-f0-9]{40}$/);assert.ok(m.runtimeGzipBytes<=20480);
+ assert.ok(m.files.LICENSE,"the package carries the code license");
  for(const [name,v] of Object.entries(m.files)){const b=fs.readFileSync(path.join(out,name));assert.equal(b.length,v.bytes);assert.equal(crypto.createHash("sha256").update(b).digest("hex"),v.sha256);}
  const p=require(path.join(out,"runtime.js")).create(require(path.join(out,"spark.puppet.json")));p.play("bounce").seek(250);assert.equal(p.snapshot().frame,1);assert.throws(()=>build(out),/already exists/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}

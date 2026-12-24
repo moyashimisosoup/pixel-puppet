@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 moyashimisosoup. MIT License: keep the LICENSE file with this code. */
 /* Pixel Puppet: experimental dependency-free indexed raster engine. */
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.PixelPuppet=api;})(globalThis,function(){
 "use strict";

@@ -1,12 +1,15 @@
 /* Pixel Puppet evaluation GIF export; authoring only, no Runtime dependency. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("./core.js"));else root.PuppetGIF=factory(root.PixelPuppet);})(globalThis,function(E){
 "use strict";
-// Native-size GIF89a. Fixed 16-entry palette; bounded 12-bit dictionary LZW.
+// GIF89a at native size or a whole multiple. Fixed 16-entry palette; bounded 12-bit dictionary LZW.
 // No quantization, dithering, resampling or external dependencies.
-function encode(project,clipName){
+// scale repeats every pixel, up to 1024 pixels per side.
+function encode(project,clipName,scale=1){
  const c=E.compile(project);
  if(!Object.hasOwn(c.clips,clipName))throw Error("unknown GIF clip");
- const clip=c.clips[clipName],w=c.width,h=c.height,bytes=[];
+ const clip=c.clips[clipName],w=c.width*scale,h=c.height*scale,bytes=[];
+ if(!Number.isInteger(scale)||scale<1||(scale>1&&Math.max(w,h)>1024))throw Error("GIF is too large");
+ const enlarge=pixels=>{if(scale===1)return pixels;const out=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)out[y*w+x]=pixels[Math.floor(y/scale)*c.width+Math.floor(x/scale)];return out;};
  const put=(...v)=>bytes.push(...v),word=v=>put(v&255,v>>8&255),ascii=s=>{for(const ch of s)put(ch.charCodeAt(0));};
  ascii("GIF89a");word(w);word(h);put(0xf3,0,0);
  for(let i=0;i<16;i++){const color=c.palette[i]||"#00000000";put(...[1,3,5].map(j=>parseInt(color.slice(j,j+2),16)));}
@@ -30,9 +33,9 @@ function encode(project,clipName){
   // GIF decoder creates a dictionary entry one data code behind the encoder.
   // Emit the boundary code at the old width, then widen before the next code.
   function dataCode(v){emit(v);if(width<12&&next===(1<<width))width++;}
-  emit(16);let prefix=f.pixels[0];
-  for(let i=1;i<f.pixels.length;i++){
-   const suffix=f.pixels[i],key=prefix*16+suffix,found=dictionary.get(key);
+  const pixels=enlarge(f.pixels);emit(16);let prefix=pixels[0];
+  for(let i=1;i<pixels.length;i++){
+   const suffix=pixels[i],key=prefix*16+suffix,found=dictionary.get(key);
    if(found!==undefined){prefix=found;continue;}
    dataCode(prefix);
    if(next<4096)dictionary.set(key,next++);
