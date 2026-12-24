@@ -49,3 +49,36 @@ test("the eight earlier candidates give the same pixels as before",()=>{
  const a=figure();for(let i=0;i<a.rgba.length;i+=4)if(a.rgba[i+3])a.rgba[i]=(a.rgba[i]+(i>>9))%256;
  assert.equal(crypto.createHash("sha256").update(JSON.stringify(S.compare([a]).map(c=>[c.id,c.assets?.[0].palette,c.assets?.[0].rows]))).digest("hex"),"eee1c19365ed7dda326b200461ab804e7f483021be057875b09663e8fb5e40bc");
 });
+// Small drawings made of plain shapes, 480 x 480, drawn with a soft rim like a real picture.
+function drawing(paint){
+ const w=480,rgba=new Uint8ClampedArray(w*w*4);
+ for(let y=0;y<w;y++)for(let x=0;x<w;x++){const sum=[0,0,0,0];for(const dx of [.25,.75])for(const dy of [.25,.75]){const c=paint(x+dx,y+dy);if(c){for(let k=0;k<3;k++)sum[k]+=c[k];sum[3]++;}}if(sum[3])rgba.set([sum[0]/sum[3],sum[1]/sum[3],sum[2]/sum[3],sum[3]*63.75],(y*w+x)*4);}
+ return {width:w,height:w,rgba};
+}
+const SKIN=[250,222,200],INK=[50,35,45],disc=(x,y,cx,cy,r)=>(x-cx)**2+(y-cy)**2<r*r,darkAt=q=>{const v=indices(q),w=q.rows[0].length;return v.flatMap((i,k)=>i&&lum(q.palette[i])<200?[[k%w,Math.floor(k/w)]]:[]);};
+test("small round eyes are even blocks wherever they fall on the pixels",()=>{
+ for(const shift of [0,2,4,6])for(const size of [48,56,64]){
+  const q=R.convert([drawing((x,y)=>disc(x,y,170+shift,200+shift,9)||disc(x,y,310+shift,200+shift,9)?INK:disc(x,y,240,240,238)?SKIN:null)],{width:size,height:size,colors:8})[0];
+  for(const eye of [darkAt(q).filter(([x])=>x<size/2),darkAt(q).filter(([x])=>x>=size/2)]){const xs=eye.map(p=>p[0]),ys=eye.map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1;assert.ok(eye.length&&w===h&&eye.length===w*h,`${size} shift ${shift}: ${eye.length} of ${w}x${h}`);}
+ }
+});
+test("a smile never turns into a frown",()=>{
+ const mouth=(x,y)=>Math.abs(Math.hypot(x-240,y-250)-34)<3.5&&y>262;let bent=0;
+ for(const size of [40,48,56,64,72]){
+  const at=darkAt(R.convert([drawing((x,y)=>mouth(x,y)?INK:disc(x,y,240,240,238)?SKIN:null)],{width:size,height:size,colors:8})[0]);assert.ok(at.length>=2,String(size));
+  const xs=at.map(p=>p[0]),a=Math.min(...xs),b=Math.max(...xs),low=(f)=>Math.max(...at.filter(f).map(p=>p[1])),ends=Math.max(low(p=>p[0]===a),low(p=>p[0]===b)),middle=low(()=>true);
+  assert.ok(ends<=middle);if(ends<middle)bent++;
+ }
+ assert.ok(bent>=4,String(bent));
+});
+test("mixed colors soften curves in large pictures only, within the color limit, and leave straight edges sharp",()=>{
+ const round=drawing((x,y)=>disc(x,y,240,240,120)?[200,60,60]:x>3&&x<477&&y>3&&y<477?SKIN:null),count=(o,s=round)=>new Set(R.convert([s],{colors:12,...o})[0].rows.join("").replaceAll("0","")).size;
+ assert.ok(count({width:96,height:96})>2);assert.equal(count({width:64,height:64}),2);assert.equal(count({width:96,height:96,edge:"line"}),2);assert.equal(count({width:96,height:96,blend:false}),2);
+ assert.equal(count({width:96,height:96},drawing((x,y)=>x>3&&x<477&&y>3&&y<477?(x<243?[200,60,60]:SKIN):null)),2);
+ for(const colors of [1,2,3,6,15])assert.ok(R.convert([round],{width:96,height:96,colors})[0].palette.length<=colors+1);
+ assert.throws(()=>R.convert([round],{blend:1}),/invalid conversion options/);
+});
+test("a whisker thinner than a pixel stays in one piece",()=>{
+ const q=R.convert([drawing((x,y)=>disc(x,y,300,240,150)?[90,85,75]:x>20&&x<180&&Math.abs(y-(200+x*.08))<1.7?[130,120,110]:null)],{width:96,height:96,colors:8})[0],left=q.rows[0].length;
+ const columns=new Set(indices(q).flatMap((v,i)=>v&&i%left<30?[i%left]:[]));assert.ok(columns.size>=26,String(columns.size));
+});
