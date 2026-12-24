@@ -8,7 +8,7 @@ function modern(){
  const own=sources.map((s,i)=>s&&keep[i]).filter(Boolean),base={width,height,colors,margin,edge:"soft",keep:own};
  return [{...base,id:"natural",label:"標準"},{...base,id:"line",label:"線をはっきり残す",edge:"line"},{...base,id:"few",label:"色を少なくする",colors:Math.ceil(colors/2)}];
 }
-function reset(){seq++;worker?.terminate();worker=null;candidates=[];selected=null;$("candidates").replaceChildren();$("classic-candidates").replaceChildren();$("chosen").hidden=true;$("compare").disabled=!sources[0];}
+function reset(){seq++;worker?.terminate();worker=null;candidates=[];selected=null;$("candidates").replaceChildren();$("classic-candidates").replaceChildren();$("chosen").hidden=true;$("advice").textContent="";$("compare").disabled=!sources[0];}
 function changed(){const had=candidates.length||worker;reset();if(had)status("設定を変えました。もう一度変換してください。");}
 function raster(c,s){c.width=s.width;c.height=s.height;const ctx=c.getContext("2d"),img=ctx.createImageData(s.width,s.height);img.data.set(s.rgba);ctx.putImageData(img,0,0);c.hidden=false;}
 const SOURCE=["source-front","source-rear"];
@@ -48,10 +48,12 @@ $("compare").onclick=()=>{
  if($("size").value==="custom"&&!["width","height"].every(id=>$(id).checkValidity()&&$(id).value!=="")){status("縦と横は、8〜128の整数で入力してください。");return;}
  marking(false);reset();status("変換しています。");
  const run=worker=new Worker("style-worker.js"),stop=()=>{run.terminate();if(worker===run)worker=null;};
- run.onmessage=({data})=>{if(worker!==run)return;if(data.done){stop();status(candidates.some(c=>c.assets)?"変換しました。使いたい絵を選んでください。":"変換できませんでした: "+T(candidates[0].error));return;}candidates.push(data);addCard(data);};
+ run.onmessage=({data})=>{if(worker!==run)return;if(data.done){stop();status(candidates.some(c=>c.assets)?"変換しました。使いたい絵を選んでください。":"変換できませんでした: "+T(candidates[0].error));return;}if("advice" in data){advise(data.advice);return;}candidates.push(data);addCard(data);};
  run.onerror=e=>{if(worker!==run)return;stop();status("変換できませんでした: "+T(e.message));};
  run.postMessage({sources:sources.filter(Boolean),matte:$("matte").checked,tolerance:Number($("tolerance").value),threshold:Number($("alpha").value),modern:modern()});
 };
+// Below two pixels an eye can no longer show how it looks.
+function advise(a){if(a&&a.pixels<2)$("advice").textContent="この大きさでは、目のような小さな形が2画素より小さくなります。"+(a.size?"表情を残すには、"+a.size+" × "+a.size+"以上をおすすめします。":"顔のまわりを大きく切り抜いた画像を使うと、表情が残りやすくなります。");}
 function choose(c){selected=c;$("chosen").hidden=false;const p=profile(c.id),a=c.assets[0];$("chosen-info").textContent=p.label+(p.size?"":" / "+a.width+" × "+a.height+" px");$("pose").replaceChildren();c.assets.forEach((_,i)=>$("pose").append(new Option(POSES[i],String(i))));$("pose").parentElement.hidden=c.assets.length<2;document.querySelectorAll(".card").forEach(el=>el.dataset.selected=String(el.dataset.id===c.id));status("絵を選びました。");}
 function addCard(c){
  const p=profile(c.id),card=document.createElement("article"),h=document.createElement("h3");card.className="card";card.dataset.id=c.id;card.dataset.selected=String(selected===c);h.textContent=p.label;card.append(h);

@@ -82,3 +82,39 @@ test("a whisker thinner than a pixel stays in one piece",()=>{
  const q=R.convert([drawing((x,y)=>disc(x,y,300,240,150)?[90,85,75]:x>20&&x<180&&Math.abs(y-(200+x*.08))<1.7?[130,120,110]:null)],{width:96,height:96,colors:8})[0],left=q.rows[0].length;
  const columns=new Set(indices(q).flatMap((v,i)=>v&&i%left<30?[i%left]:[]));assert.ok(columns.size>=26,String(columns.size));
 });
+// A face with an outline: eyes with a light, a smile and arms with an outline of their own.
+const LINE=[70,50,60],GREEN=[120,175,140],LIGHT=[255,255,255];
+const face=(cx=240,shift=0)=>(x,y)=>{
+ for(const e of [cx-60,cx+60])if(((x-e-shift)/15)**2+((y-200)/21)**2<1)return disc(x,y,e+shift+4,190,6)?LIGHT:INK;
+ if(Math.abs(Math.hypot(x-cx,y-245)-40)<4&&y>262)return [190,70,70];
+ const r=Math.hypot(x-cx,y-230);return r<170?SKIN:r<178?LINE:null;
+};
+const cut=(q,x0,x1,y0,y1)=>q.rows.slice(y0,y1).map(r=>r.slice(x0,x1));
+test("both eyes of a face are drawn alike wherever they fall on the pixels",()=>{
+ for(const shift of [0,1,3,5])for(const size of [32,48,64]){
+  const q=R.convert([drawing(face(240,shift))],{width:size,height:size,colors:12,margin:1})[0],ink=q.palette.findIndex((c,i)=>i&&Math.abs(lum(c)-130)<25).toString(16),mid=size>>1;
+  const eye=(a,b)=>{const at=cut(q,a,b,0,mid).flatMap((r,y)=>[...r].flatMap((c,x)=>c===ink&&x>size*.06&&x<(b-a)-size*.06&&y>size*.25?[[x,y]]:[])),x0=Math.min(...at.map(p=>p[0])),y0=Math.min(...at.map(p=>p[1]));assert.ok(at.length,`${size} ${shift}: no eye`);return at.map(([x,y])=>[x-x0,y-y0]).join(" ");};
+  assert.equal(eye(0,mid),eye(mid,size),`${size} shift ${shift}`);
+ }
+});
+test("the light in an eye stays from 48 pixels up",()=>{
+ for(const size of [48,64,96]){const q=R.convert([drawing(face())],{width:size,height:size,colors:15,margin:1})[0],white=q.palette.findIndex(c=>lum(c)>740);assert.ok(white>0&&indices(q).filter(v=>v===white).length>=2,String(size));}
+});
+test("a thin outline around a face has no gaps",()=>{
+ for(const size of [32,48,64]){
+  const q=R.convert([drawing((x,y)=>{const r=Math.hypot(x-240,y-240);return r<150?SKIN:r<156?LINE:r<235?GREEN:null;})],{width:size,height:size,colors:8})[0],v=indices(q),line=v.map(i=>i>0&&lum(q.palette[i])<250);
+  // From the middle nothing may get out by a side.
+  const seen=new Set([size*(size>>1)+(size>>1)]);for(const j of seen){const x=j%size,y=(j-x)/size;assert.ok(x&&y&&x<size-1&&y<size-1&&v[j],`${size}: open`);for(const k of [j-1,j+1,j-size,j+size])if(!line[k])seen.add(k);}
+ }
+});
+test("an arm of a few pixels keeps its own outline",()=>{
+ const arm=(x,y,s)=>{const t=(y-170)/150,c=240+s*(75+45*t);return t>0&&t<1?Math.abs(x-c):99;};
+ const q=R.convert([drawing((x,y)=>{const d=Math.min(arm(x,y,-1),arm(x,y,1));if(d<11)return SKIN;if(d<17)return LINE;return Math.abs(x-240)<70&&y>150&&y<400?GREEN:disc(x,y,240,90,70)?SKIN:null;})],{width:32,height:32,colors:8,margin:1})[0];
+ for(const side of [cut(q,0,13,11,21),cut(q,19,32,11,21)]){const p=side.join("").replaceAll("0",""),dark=[...p].filter(c=>lum(q.palette[parseInt(c,16)])<250).length;assert.ok(dark>=8&&dark<p.length,String(dark));}
+});
+test("a size is advised only where the eyes would be too small",()=>{
+ const small=drawing((x,y)=>y<100&&Math.abs(x-240)<50?face()((x-240)*4+240,y*4+30):Math.abs(x-240)<60&&y>=100?GREEN:null),at=(s,n)=>R.advise([s],{width:n,height:n,margin:1});
+ const a=at(small,32);assert.ok(a.pixels<2&&a.size>32,JSON.stringify(a));assert.ok(at(small,a.size).pixels>=2);
+ assert.ok(at(drawing(face()),48).pixels>=2);assert.equal(at(drawing((x,y)=>disc(x,y,240,240,200)?SKIN:null),16),null);
+ assert.equal(R.advise([small],{width:32,height:32},[16,32]).size,null);assert.throws(()=>R.advise([],{}),/one or two/);
+});

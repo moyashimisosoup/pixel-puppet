@@ -59,6 +59,157 @@ function palette(sources,boxes,o){
  const map=new Uint8Array(N);points.forEach((p,i)=>{map[p.q]=own[i];});
  return {map,centers,area:t.map(v=>v[3]/total),rgb:t.map(v=>v.slice(0,3).map(x=>Math.round(x/(v[3]||1))))};
 }
+// The picture in steps of about a sixth of a cell: color numbers, -1 for transparent.
+function grid(s,box,to,colors,o){
+ const step=Math.max(1,Math.floor(Math.min(box[2]/to.w,box[3]/to.h)/6)),w=Math.ceil(box[2]/step),h=Math.ceil(box[3]/step),label=new Int8Array(w*h).fill(-1),half=step>>1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=Math.min(s.width-1,box[0]+x*step+half),Y=Math.min(s.height-1,box[1]+y*step+half),i=(Y*s.width+X)*4;if(s.rgba[i+3]>=o.threshold)label[y*w+x]=colors.map[key(s.rgba,i)];}
+ return {label,w,h,step,cw:box[2]/to.w/step,ch:box[3]/to.h/step};
+}
+/*
+ * Small shapes that lie on one color come in twos on a face: eyes, brows, cheeks. Each blob is a whole shape with everything in it,
+ * such as an eye with its rim, iris and light. A pair is drawn as one shape twice, so that both sides always match.
+ */
+function twins(g,centers){
+ const {label,w,h,cw,ch}=g,n=centers.length,area=new Float64Array(n);for(const v of label)if(v>=0)area[v]++;
+ const grounds=centers.map((_,i)=>i).filter(i=>area[i]>cw*ch*12).sort((a,b)=>area[b]-area[a]||a-b).slice(0,5),blobs=[],taken=new Int32Array(w*h),reach=[Math.max(1,Math.round(cw)),w*Math.max(1,Math.round(ch))];
+ const known=new Map(),broad=c=>{
+  if(!known.has(c)){
+   const same=centers.map(k=>apart(k,centers[c])<.05**2),runs=(i,step,most)=>{for(const t of [1/3,2/3,1]){const q=i+Math.max(1,Math.round(most*t))*step;if(q<0||q>=w*h||label[q]<0||!same[label[q]])return false;}return true;};
+   let wide=0;for(let i=0;i<w*h;i++)if(label[i]===c&&(runs(i,-1,reach[0])||runs(i,1,reach[0]))&&(runs(i,-w,reach[1]/w)||runs(i,w,reach[1]/w)))wide++;known.set(c,wide>=area[c]*.6);
+  }
+  return known.get(c);
+ };
+ for(const ground of grounds){
+  const off=centers.map(c=>apart(c,centers[ground])>.09**2),seen=new Uint8Array(w*h);
+  // An outline is no ground: a face is wide in both directions.
+  if(!broad(ground))continue;
+  for(let i=0;i<w*h;i++){
+   if(seen[i]||label[i]<0||!off[label[i]])continue;
+   const cells=[i];seen[i]=1;let x0=w,x1=0,y0=h,y1=0,open=false;const rim=new Map();
+   for(let k=0;k<cells.length;k++){
+    const j=cells[k],x=j%w,y=(j-x)/w;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    for(let side=0;side<4;side++){const q=side===0?(x?j-1:-1):side===1?(x<w-1?j+1:-1):side===2?(y?j-w:-1):(y<h-1?j+w:-1);if(q<0||label[q]<0){open=true;continue;}if(!off[label[q]])rim.set(label[q],(rim.get(label[q])||0)+1);else if(!seen[q]){seen[q]=1;cells.push(q);}}
+   }
+   const a=(x1-x0+1)/cw,b=(y1-y0+1)/ch,size=cells.length/(cw*ch);
+   // A shape on two grounds, such as a pupil on an iris, counts once, as the larger one.
+   if(open||a>8.5||b>8.5||size<.25||Math.max(a,b)<.8)continue;
+   const base=[...rim].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0]??ground;if(!broad(base))continue;
+   blobs.push({ground:base,cells,x0,y0,x1,y1,a,b,size});
+  }
+ }
+ blobs.sort((p,q)=>q.cells.length-p.cells.length||p.cells[0]-q.cells[0]);
+ const own=[];for(const p of blobs){if(p.cells.some(j=>taken[j]))continue;own.push(p);for(const j of p.cells)taken[j]=own.length;}
+ // How alike two shapes are, side by side or mirrored, on a small common raster.
+ const N=12,sample=p=>{const id=own.indexOf(p)+1;return Array.from({length:N*N},(_,k)=>{const x=p.x0+Math.floor((k%N+.5)*(p.x1-p.x0+1)/N),y=p.y0+Math.floor((Math.floor(k/N)+.5)*(p.y1-p.y0+1)/N);return taken[y*w+x]===id?label[y*w+x]:-1;});};
+ const alike=(s,t,flip)=>{let v=0;for(let k=0;k<N*N;k++){const a=s[k],b=t[flip?k-k%N+N-1-k%N:k];if(a<0&&b<0||a>=0&&b>=0&&apart(centers[a],centers[b])<.12**2)v++;}return v/(N*N);};
+ const found=[],samples=own.map(sample);
+ for(let i=0;i<own.length;i++)for(let j=i+1;j<own.length;j++){
+  const [p,q]=[own[i],own[j]],ratio=(a,b)=>Math.max(a,b)/Math.min(a,b);
+  if(apart(centers[p.ground],centers[q.ground])>.05**2||ratio(p.x1-p.x0+1,q.x1-q.x0+1)>1.35||ratio(p.y1-p.y0+1,q.y1-q.y0+1)>1.35||ratio(p.cells.length,q.cells.length)>1.4)continue;
+  const far=Math.abs(p.x0+p.x1-q.x0-q.x1)/2,high=Math.abs(p.y0+p.y1-q.y0-q.y1)/2,wide=Math.max(p.x1-p.x0,q.x1-q.x0)+1;
+  if(far<wide*1.15||far>wide*7||high>far*.2)continue;
+  const plain=alike(samples[i],samples[j],false),mirror=alike(samples[i],samples[j],true),score=Math.max(plain,mirror);
+  if(score>=.7)found.push({i,j,score:score-far/wide*.02,flip:mirror>plain+.06});
+ }
+ found.sort((a,b)=>b.score-a.score||a.i-b.i||a.j-b.j);
+ const used=new Set(),pairs=[];for(const f of found)if(!used.has(f.i)&&!used.has(f.j)){used.add(f.i);used.add(f.j);const [l,r]=own[f.i].x0<own[f.j].x0?[f.i,f.j]:[f.j,f.i];pairs.push({left:own[l],right:own[r],flip:f.flip,ids:[l+1,r+1]});}
+ // A mouth has no twin: it takes part alone.
+ own.forEach((p,i)=>{if(!used.has(i))pairs.push({left:p,right:p,flip:true,ids:[i+1,i+1],alone:true});});
+ return {pairs,taken};
+}
+/*
+ * Draws every pair as one stamp. origin: where the raster of cells starts, in steps of the grid.
+ */
+function stamps(g,{pairs,taken},to,W,H,ox,oy,cells,fixed,centers,large){
+ const {label,w,h,cw,ch}=g,near=(a,b)=>apart(centers[a],centers[b])<.09**2;
+ for(const {left,right,flip,ids,alone} of pairs){
+  if(alone&&large)continue;
+  const a=(left.a+right.a)/2,b=(left.b+right.b)/2,sw=Math.max(1,Math.round(a-.12)),full0=(left.cells.length+right.cells.length)/((left.x1-left.x0+1)*(left.y1-left.y0+1)+(right.x1-right.x0+1)*(right.y1-right.y0+1)),sh=Math.max(1,full0<.55&&b>1.8?Math.ceil(b-.3):Math.round(b-.12));
+  if(large&&sw*sh>12||sw>9||sh>9)continue;
+  const ground=left.ground,votes=Array.from({length:sw*sh},()=>new Map());let lights=0,lx=0,ly=0,light=-1;const lit=new Map();
+  // Both sides are read together: what one side lost, the other still tells.
+  for(const [p,mirrored] of [[left,false],[right,flip]]){
+   const pw=p.x1-p.x0+1,ph=p.y1-p.y0+1;
+   for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){
+    const j=(p.y0+y)*w+p.x0+x,u=((mirrored?pw-1-x:x)+.5)/pw,v=(y+.5)/ph,at=Math.floor(v*sh)*sw+Math.floor(u*sw),c=label[j],m=votes[at];m.set(c,(m.get(c)||0)+1);
+    if(c>=0&&centers[c][0]>.8&&apart(centers[c],centers[ground])>.05**2&&inside(p,j))note(c,u,v);
+   }
+  }
+  // A light has darker parts of the same eye on every side.
+  function inside(p,j){const id=ids[p===left?0:1],reach=Math.max(p.x1-p.x0,p.y1-p.y0)+1;return [1,-1,w,-w].every(d=>{for(let k=1,q=j+d;k<reach&&q>=0&&q<w*h;k++,q+=d)if(taken[q]===id&&centers[label[q]][0]<centers[label[j]][0]-.2)return true;return false;});}
+  function note(c,u,v){lights++;lx+=u;ly+=v;lit.set(c,(lit.get(c)||0)+1);}
+  if(lights){light=[...lit].sort((p,q)=>q[1]-p[1]||p[0]-q[0])[0][0];lx/=lights;ly/=lights;}
+  const full=(left.cells.length+right.cells.length+lights)/((left.x1-left.x0+1)*(left.y1-left.y0+1)+(right.x1-right.x0+1)*(right.y1-right.y0+1));
+  const thin=full<.62&&sh<=Math.max(3,sw*.7)&&[left,right].every(p=>{const deep=new Map();for(const j of p.cells)deep.set(j%w,(deep.get(j%w)||0)+1);const v=[...deep.values()].sort((a,b)=>a-b);return v.at(-1)<=v[v.length>>1]*1.5+ch*.25;});
+  const best=m=>{let t=-1,most=0;for(const [c,v] of m){if(c<0||near(c,ground)||c===light)continue;const q=v*(centers[c][0]<centers[ground][0]-.3?1.4:1);if(q>most||q===most&&c<t){most=q;t=c;}}return t;};
+  const ink=m=>{let v=0,all=0;for(const [c,k] of m){all+=k;if(c>=0&&(!near(c,ground)||c===light))v+=k;}return all?v/all:0;};
+  if(alone&&(!thin||a<1.6||!left.cells.every(j=>centers[label[j]][0]<centers[ground][0])))continue;
+  let tall=sh,stamp=new Int8Array(sw*sh).fill(-1);
+  if(thin){
+   // A brow or a closed eye: one pixel for each column, following the line.
+   const mean=[];for(let x=0;x<sw;x++){let s=0,t=0;for(const [p,mirrored] of [[left,false],[right,flip]]){const pw=p.x1-p.x0+1,ph=p.y1-p.y0+1;for(const j of p.cells){const X=j%w-p.x0,Y=(j-j%w)/w-p.y0;if(Math.floor(((mirrored&&!alone?pw-1-X:X)+.5)/pw*sw)===x){s+=(Y+.5)/ch;t++;}}}mean.push(t?s/t:null);}
+   // A line that is nearly even on both sides is drawn evenly.
+   const balanced=mean.every((v,x)=>v!==null&&Math.abs(v-mean[sw-1-x])<.3);if(balanced){const even=mean.map((v,x)=>(v+mean[sw-1-x])/2);even.forEach((v,x)=>{mean[x]=v;});}
+   const known=mean.filter(v=>v!==null),low=Math.min(...known),rise=Math.max(...known)-low;
+   // Less than a pixel of bend still shows as one, so that a smile stays a smile. A slanted brow needs more, or it looks angry.
+   const level=v=>rise<(balanced?.22:.8)?0:rise<1?(v-low>rise*.5?1:0):Math.floor(v-low+.6);tall=Math.max(...known.map(level))+1;stamp=new Int8Array(sw*tall).fill(-1);
+   mean.forEach((v,x)=>{if(v===null)return;const y=level(v);let c=-1;const all=new Map();for(let k=0;k<sh;k++)for(const [q,z] of votes[k*sw+x])all.set(q,(all.get(q)||0)+z);c=best(all);if(c>=0)stamp[y*sw+x]=c;});
+  }else for(let k=0;k<sw*sh;k++)if(full>=.62&&(sw<4||sh<4)||ink(votes[k])>(full>=.62?.45:.5)){
+   let c=best(votes[k]);if(c<0){const all=new Map();for(const m of votes)for(const [q,z] of m)all.set(q,(all.get(q)||0)+z);c=best(all);}stamp[k]=c;
+  }
+  // The light in an eye is worth a pixel of its own as soon as the eye has six.
+  if(light>=0&&sw*sh>=6&&sw>1&&sh>1&&full>=.62){
+   // In a corner while the eye is small: in the middle of a side it would look like a bite.
+   const small=Math.min(sw,sh)<3||Math.max(sw,sh)<4,x=small?(lx<.5?0:sw-1):Math.max(1,Math.min(sw-2,Math.floor(lx*sw))),y=small?(ly<.6?0:sh-1):Math.max(1,Math.min(sh-2,Math.floor(ly*sh)));stamp[y*sw+x]=light;
+  }
+  if(!stamp.some(v=>v>=0))continue;
+  const cx=p=>(p.x0+p.x1+1)/2/cw-ox,cy=p=>(p.y0+p.y1+1)/2/ch-oy,row=Math.round((cy(left)+cy(right)-tall)/2),same=Math.abs(cy(left)-cy(right))<.75;
+  const spots=[left,right].map(p=>[Math.round(cx(p)-sw/2),same?row:Math.round(cy(p)-tall/2)]);
+  if(spots.some(([x,y])=>x<0||y<0||x+sw>to.w||y+tall>to.h)||!alone&&spots[1][0]-spots[0][0]<=sw)continue;
+  // Takes away what was drawn of the two before, then puts the stamp down.
+  [left,right].forEach((p,i)=>{
+   const ink=new Map();for(const j of p.cells){const x=j%w,c=(to.y+cap(((j-x)/w+.5)/ch-oy,to.h))*W+to.x+cap((x+.5)/cw-ox,to.w);ink.set(c,(ink.get(c)||0)+1);}
+   // Pixels beside it without any ink were only drawn to show its bend.
+   for(const c of [...ink.keys()])for(const d of [-W-1,-W,-W+1,-1,1,W-1,W,W+1])if(!ink.has(c+d)&&cells[c+d]>=0&&(c+d)%W>=to.x&&(c+d)%W<to.x+to.w&&fixed[c+d])ink.set(c+d,0);
+   for(const c of ink.keys()){
+    if(cells[c]<0||near(cells[c],ground))continue;
+    // Another shape in the same cell stays if it is the larger one there.
+    const X=(c%W-to.x+ox)*cw,Y=(Math.floor(c/W)-to.y+oy)*ch;let other=0;
+    for(let y=Math.max(0,Math.floor(Y));y<Math.min(h,Y+ch);y++)for(let x=Math.max(0,Math.floor(X));x<Math.min(w,X+cw);x++){const j=y*w+x;if(label[j]>=0&&!near(label[j],ground)&&taken[j]!==ids[i]&&label[j]!==light)other++;}
+    if(other<=ink.get(c)){cells[c]=ground;fixed[c]=1;}
+   }
+  });
+  spots.forEach(([x,y],i)=>{for(let k=0;k<sw*tall;k++){const u=i&&flip&&!alone?sw-1-k%sw:k%sw,v=stamp[k];if(v>=0){const c=(to.y+y+Math.floor(k/sw))*W+to.x+x+u;cells[c]=v;fixed[c]=1;}}});
+ }
+ function cap(v,m){return Math.max(0,Math.min(m-1,Math.floor(v)));}
+}
+// A line that is whole in the picture stays whole: where it slips between two cells, the cell that holds more of it closes the gap.
+function mend(g,taken,to,W,H,ox,oy,cells,centers,instead){
+ const {label,w,h,cw,ch}=g,near=(a,b)=>a>=0&&b>=0&&apart(centers[a],centers[b])<.1**2,list=[],ring=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];
+ const inside=(x,y)=>x>=0&&y>=0&&x<to.w&&y<to.h&&cells[(to.y+y)*W+to.x+x]>=0;
+ const span=(x,y)=>[Math.max(0,Math.ceil((x+ox)*cw-.5)),Math.min(w,Math.ceil((x+1+ox)*cw-.5)),Math.max(0,Math.ceil((y+oy)*ch-.5)),Math.min(h,Math.ceil((y+1+oy)*ch-.5))];
+ for(let y=0;y<to.h;y++)for(let x=0;x<to.w;x++){
+  const c=(to.y+y)*W+to.x+x,v=cells[c];if(v<0)continue;
+  const [a,b,p,q]=span(x,y),votes=new Map();let all=0;for(let Y=p;Y<q;Y++)for(let X=a;X<b;X++){const k=label[Y*w+X];if(k>=0){all++;votes.set(k,(votes.get(k)||0)+1);}}
+  let line=-1,most=0;for(const [k,z] of votes)if(centers[k][0]<centers[v][0]-.16&&!near(k,v)&&z>most){most=z;line=k;}
+  if(line>=0&&most>=all*.12)list.push({x,y,c,line,all,share:most/all});
+ }
+ list.sort((a,b)=>b.share-a.share||a.c-b.c);
+ for(let pass=0;pass<2;pass++)for(const {x,y,c,line,all} of list){
+  if(cells[c]===line)continue;
+  const on=ring.map(([dx,dy])=>{const X=x+dx,Y=y+dy;return X>=0&&Y>=0&&X<to.w&&Y<to.h&&near(cells[(to.y+Y)*W+to.x+X],line);});
+  // Groups of line pixels around this one: a corner belongs to the side next to it.
+  const group=on.map(()=>-1);let groups=0;for(let i=0;i<8;i++)if(on[i]&&group[i]<0){const s=[i];group[i]=groups;while(s.length){const k=s.pop();for(const j of [(k+1)%8,(k+7)%8,...(k%2?[(k+2)%8,(k+6)%8]:[])])if(on[j]&&group[j]<0){group[j]=groups;s.push(j);}}groups++;}
+  if(!groups)continue;
+  // Only where the ink really runs on from one to the other.
+  const [a,b,p,q]=[span(x-1,y)[0],span(x+1,y)[1],span(x,y-1)[2],span(x,y+1)[3]],[m0,m1,m2,m3]=span(x,y),seen=new Set(),stack=[],hits=new Set(),ends=new Map();
+  for(let Y=m2;Y<m3;Y++)for(let X=m0;X<m1;X++)if(!taken[Y*w+X]&&near(label[Y*w+X],line)){seen.add(Y*w+X);stack.push(Y*w+X);}
+  while(stack.length){const j=stack.pop(),X=j%w,Y=(j-X)/w,dx=X<m0?-1:X>=m1?1:0,dy=Y<m2?-1:Y>=m3?1:0;if(dx||dy){const k=ring.findIndex(r=>r[0]===dx&&r[1]===dy);if(on[k])hits.add(group[k]);else ends.set(k,(ends.get(k)||0)+1);}for(const [k,l] of [[X-1,Y],[X+1,Y],[X,Y-1],[X,Y+1]]){const t=l*w+k;if(k>=a&&k<b&&l>=p&&l<q&&!seen.has(t)&&near(label[t],line)){seen.add(t);stack.push(t);}}}
+  // Where two cells in a row are missing, the end of the line goes on into a cell with no line pixel near it.
+  const goes=Math.max(W,H)>=24&&on.filter(Boolean).length<3&&[...ends].some(([k,v])=>v>=all*.12&&!on[(k+1)%8]&&!on[(k+7)%8]&&inside(x+ring[k][0],y+ring[k][1]));
+  if(hits.size>1||hits.size&&goes){cells[c]=line;instead[c]=-1;}
+ }
+}
 function shrink(s,box,to,colors,o,keep){
  const {width:W,height:H}=o,d=s.rgba,{map,centers}=colors,n=centers.length,cells=new Int8Array(W*H).fill(-1),instead=new Int8Array(W*H).fill(-1),under=new Int8Array(W*H).fill(-1),fixed=new Uint8Array(W*H),votes=new Float64Array(n);
  const edge=(i,size,span,from,end)=>Math.max(0,Math.min(end,Math.floor(from+i*span/size))),cellW=box[2]/to.w,cellH=box[3]/to.h;let ox=box[0],oy=box[1];
@@ -102,6 +253,8 @@ function shrink(s,box,to,colors,o,keep){
    const rgb=m.map(v=>v/sum),l=lab(...rgb);if(apart(l,centers[pick])>.035**2)mixed.push({c,rgb,l,pick,top,line:line>solid*.2});
   }
  }
+ const g=grid(s,box,to,colors,o),found=twins(g,centers),from=[(ox-box[0])/cellW,(oy-box[1])/cellH];
+ if(!o.blend)mend(g,found.taken,to,W,H,...from,cells,centers,instead);
  // Small shapes that lie on one color, such as the light in an eye or a mouth, stay without being marked.
  if(o.detail){
   const [bx,by,w,h]=box,label=new Int8Array(w*h),seen=new Uint8Array(w*h),shapes=[],cell=cellW*cellH;
@@ -111,8 +264,11 @@ function shrink(s,box,to,colors,o,keep){
   const area=new Float64Array(n);for(const v of label)if(v>=0)area[v]++;
   let main=0;for(let v=1;v<n;v++)if(area[v]>area[main])main=v;
   const order=centers.map((c,v)=>v).sort((a,b)=>apart(centers[b],centers[main])-apart(centers[a],centers[main])||a-b);
-  for(const color of order){const alike=centers.map(c=>apart(c,centers[color])<.13**2);for(let i=0;i<w*h;i++){
-   if(label[i]!==color||seen[i])continue;
+  // Where each color lies, so that the picture is read once and not once for each color.
+  const start=new Uint32Array(n+1),places=new Uint32Array(area.reduce((a,b)=>a+b,0));for(let v=0;v<n;v++)start[v+1]=start[v]+area[v];
+  const next=start.slice();for(let i=0;i<w*h;i++)if(label[i]>=0)places[next[label[i]]++]=i;
+  for(const color of order){const alike=centers.map(c=>apart(c,centers[color])<.13**2);for(let m=start[color];m<start[color+1];m++){
+   const i=places[m];if(seen[i])continue;
    let top=0,size=0,rim=0;stack[top++]=i;seen[i]=1;around.fill(0);const members=[];
    while(top){
     const j=stack[--top],x=j%w,y=(j-x)/w;size++;if(size<=cell*10)members.push(j);
@@ -136,9 +292,11 @@ function shrink(s,box,to,colors,o,keep){
     const line=curve(hits,cell)||([...hits.keys()].some(lit)?null:dot(members,hits,cell,w));if(line){for(const c of hits.keys())if(cells[c]>=0&&alike[cells[c]]&&!fixed[c])cells[c]=ground;for(const c of line){cells[c]=tone;fixed[c]=1;}continue;}}
    // Already drawn well enough: left alone.
    let drawn=0;for(const c of hits.keys())if(cells[c]>=0&&alike[cells[c]])drawn++;
-   if(drawn<Math.max(1,Math.round(size/cell*.75)))shapes.push({color:tone,size,hits});
+   // An arm or an ear of several pixels must not be painted over its own outline.
+   if(drawn<Math.max(1,Math.round(size/cell*(!dark&&size>cell*3?.4:.75))))shapes.push({color:tone,size,hits});
   }}
   paint(shapes);
+  stamps(g,found,to,W,H,...from,cells,fixed,centers,o.blend);
  }
  // Kept areas: every distinct shape inside (an eye, a mouth) leaves at least one pixel.
  for(const area of keep){
@@ -298,5 +456,22 @@ function convert(sources,options={}){
  const list=["#00000000",...used.map(i=>"#"+colors.rgb[i].map(hex).join("")+"ff")],index=new Map(used.map((v,i)=>[v,(i+1).toString(16)]));
  return results.map(c=>({palette:list.slice(),rows:Array.from({length:o.height},(_,y)=>Array.from(c.subarray(y*o.width,(y+1)*o.width),v=>v<0?"0":index.get(v)).join(""))}));
 }
-return Object.freeze({convert});
+/*
+ * Tells whether the smallest pair of dark round shapes, which on a figure are its eyes, gets too few pixels for a face to be read.
+ * Returns null when there is no such pair, or {pixels, size}: how many pixels an eye is across at the asked size, and the smallest
+ * square size in `sizes` that gives it two (null if none does).
+ */
+function advise(sources,options={},sizes=[16,24,32,48,64,96,128]){
+ const o={width:32,height:32,colors:12,margin:0,threshold:128,edge:"soft",detail:true,blend:false,keep:[],...options,blend:false};check(sources,o);
+ const boxes=sources.map(s=>bounds(s,o.threshold)),look={...o,width:64,height:64,margin:0,colors:15,keep:[]},at=place(boxes,look),colors=palette(sources,boxes,look),{centers}=colors;let eye=Infinity;
+ sources.forEach((s,i)=>{const g=grid(s,boxes[i],at[i],colors,look),{label}=g;for(const {left,right,alone} of twins(g,centers).pairs){
+  if(alone||[left,right].some(p=>{const ground=centers[p.ground][0],wide=(p.x1-p.x0+1)/g.cw,high=(p.y1-p.y0+1)/g.ch;return p.cells.filter(j=>centers[label[j]][0]<ground-.2).length<p.cells.length*.5||p.cells.length<(p.x1-p.x0+1)*(p.y1-p.y0+1)*.6||wide>high*1.6||high>wide*2.6;}))continue;
+  // Across, in pixels of the source.
+  eye=Math.min(eye,Math.sqrt((left.a+right.a)*(left.b+right.b))/2*boxes[i][2]/at[i].w);
+ }});
+ if(eye===Infinity)return null;
+ const across=q=>eye*place(boxes,q)[0].w/boxes[0][2];
+ return {pixels:across(o),size:sizes.find(n=>n>2*o.margin&&across({...o,width:n,height:n})>=2)??null};
+}
+return Object.freeze({convert,advise});
 });

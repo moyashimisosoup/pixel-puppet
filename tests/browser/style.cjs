@@ -17,6 +17,12 @@ module.exports=async({puppet,puppetErrors,url})=>{
   assert.equal(await $(".card").count(),0);await $("#mark").click();await $("#keep-info").getByText("3か所を優先して残します。").waitFor();
   await $("#compare").click();await say(done);await $('[data-id="natural"] button').click();const kept=await json();assert.ok(dark(kept)>=3&&dark(kept)>=dark(plain),dark(plain)+" -> "+dark(kept));
   await $("#unmark").click();await $("#keep-info").getByText("2か所").waitFor();assert.equal(await $("#chosen").isVisible(),false);
+  // A face too small for the chosen size: a larger one is advised, and the advice goes with the next change.
+  assert.equal(await $("#advice").textContent(),"");
+  await load(await puppet.evaluate(async()=>{const c=document.createElement("canvas");c.width=c.height=440;const x=c.getContext("2d"),dot=(a,b,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,r,0,7);x.fill();};dot(220,120,70,"#fadec8");x.fillStyle="#78af8c";x.fillRect(150,185,140,235);dot(195,115,9,"#322d2d");dot(245,115,9,"#322d2d");return [...new Uint8Array(await (await new Promise(r=>c.toBlob(r,"image/png"))).arrayBuffer())];}));
+  await $("#size").selectOption("32");await $("#compare").click();await say(done);await $("#advice").getByText("48 × 48以上をおすすめします。").waitFor();
+  await $("#size").selectOption("48");assert.equal(await $("#advice").textContent(),"");await $("#compare").click();await say(done);assert.equal(await $("#advice").textContent(),"");
+  await load(await picture(null));
   // Own size, and the earlier methods.
   await $("#size").selectOption("custom");await $("#width").fill("200");await $("#compare").click();await say(/8〜128/);
   await $("#width").fill("40");await $("#height").fill("56");assert.equal(await $("#small-note").isVisible(),false);await $("#compare").click();await say(done);

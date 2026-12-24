@@ -6,6 +6,8 @@ onmessage=({data:{sources,matte,tolerance,threshold,modern}})=>{
  let inputs,refused;try{inputs=matte?sources.map(s=>S.removeMatte(s,tolerance)):sources;}catch(e){refused=e.message;}
  const send=(id,make)=>{let out;if(refused)out={id,error:refused};else try{const assets=make();out={id,assets,metrics:assets.map(S.audit)};}catch(e){out={id,error:e.message};}postMessage(out);};
  for(const {id,...options} of modern)send(id,()=>PuppetReduce.convert(inputs,{...options,threshold}).map(i=>asset(i,options.width,options.height)));
+ // Only advice: the pictures are there without it.
+ if(!refused)try{postMessage({advice:PuppetReduce.advise(inputs,{width:modern[0].width,height:modern[0].height,margin:modern[0].margin,threshold})});}catch{}
  for(const {id} of S.list())send(id,()=>S.candidate(inputs,id,threshold).assets);
  postMessage({done:true});
 };
