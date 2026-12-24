@@ -46,7 +46,8 @@ Node.js 22以上。単体: `node --test tests/*.test.cjs`。ブラウザ: `npm i
 - [E1設計](docs/E1.md)・[先行技術構想](docs/CONCEPT.md)
 - [コア](src/core.js)・[C08例](examples/c08.json)
 
-公開リポジトリであることとOSSライセンスの付与は別。正式ライセンスは未決定。既存コード・素材の権利と第三者ライセンスを確認してから決定する。
+## ライセンス
+プログラムのコードは [MIT ライセンス](LICENSE)で使えます。絵と文書は対象外です。範囲は [ASSETS.md](ASSETS.md) に書いています。
 
 ## E9–E13 制作管理と組込み（評価）
 - Motion Studioの実画素タイムライン、形状下書き保護、制作セッション保存/復元とJSON持ち運び。

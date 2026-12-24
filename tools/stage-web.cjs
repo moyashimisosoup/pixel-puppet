@@ -1,9 +1,9 @@
 "use strict";
-// Offline release rehearsal only. No deployment or rights grant.
+// Offline release rehearsal only. No deployment or artwork rights grant.
 const fs=require("node:fs"),path=require("node:path"),cp=require("node:child_process"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,"..");
 const files=Object.freeze([
- "index.html","src/core.js","src/runtime.js","src/demo.js","src/png.js","src/draft.js","src/layers.js","src/checkpoint.js","src/project-store.js","src/library-store.js","src/messages.js","src/weld.js","src/viewport.js","src/selection.js","src/shape-draft.js","src/gif.js","src/proposal.js","src/rig.js","src/image-request.js","src/image-link.js","src/pixelize.js","src/style-convert.js","src/reduce.js","src/review.js","src/sheet.js","src/image-stamps.js","src/animation-request.js","src/animation-stamps.js","src/pixel-ui.js","src/pixel-ui.css",
+ "LICENSE","ASSETS.md","index.html","src/core.js","src/runtime.js","src/demo.js","src/png.js","src/draft.js","src/layers.js","src/checkpoint.js","src/project-store.js","src/library-store.js","src/messages.js","src/weld.js","src/viewport.js","src/selection.js","src/shape-draft.js","src/gif.js","src/proposal.js","src/rig.js","src/image-request.js","src/image-link.js","src/pixelize.js","src/style-convert.js","src/reduce.js","src/review.js","src/sheet.js","src/image-stamps.js","src/animation-request.js","src/animation-stamps.js","src/pixel-ui.js","src/pixel-ui.css",
  "studio/index.html","studio/studio.css","studio/studio.js","studio/resume.js","studio/shell.js","studio/shell.css","studio/motion.html","studio/motion.js","studio/image-request.html","studio/image-request.js","studio/style.html","studio/style.js","studio/style-worker.js","examples/image-request.html","studio/animation-request.html","studio/animation-request.js","examples/animation-request.html",
  "examples/c08.json","examples/runtime.html","examples/developer.html","examples/import.html","examples/ui-kit.html","examples/ui-kit.js",
  "library/index.html","library/library.js","library/catalog.json","library/spark.puppet.json","library/heart.puppet.json","library/chest.puppet.json"

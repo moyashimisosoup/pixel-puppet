@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 moyashimisosoup. MIT License: keep the LICENSE file with this code. */
 /* Pixel Puppet E2a: v1 playback and Canvas adapter. */
 (function(root,factory){
   if(typeof module==="object"&&module.exports)module.exports=factory(require("./core.js"),root);

@@ -1,5 +1,5 @@
 # Mini Runtime E2a (experimental)
-Browser: core.js then runtime.js via script; Node: require("./src/runtime.js"). Runtime uses existing v1 compile/sample, no third-party runtime deps. Pin a tested commit and vendor both files; no latest CDN. Formal redistribution license pending.
+Browser: core.js then runtime.js via script; Node: require("./src/runtime.js"). Runtime uses existing v1 compile/sample, no third-party runtime deps. Pin a tested commit and vendor both files; no latest CDN. The code is MIT licensed: copy LICENSE with both files. Artwork is not covered (see ASSETS.md).
 ```js
 const cat = await Puppet.load("./c08.json");
 cat.mount("#cat", {scale: 4}).play("idle");
