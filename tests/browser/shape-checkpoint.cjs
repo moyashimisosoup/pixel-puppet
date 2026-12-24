@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const helpers=require("./helpers.cjs");
 module.exports=async({puppet,puppetErrors,url,browser})=>{
-  const {partMotion,readPixel,posePixel,thumbnail}=helpers(puppet);
+  const {partMotion,readPixel,posePixel,thumbnail,saved}=helpers(puppet);
   // Direct draft transfer, shape variants and difference view.
   await puppet.goto(url+"studio/index.html");
   await puppet.locator("#board").focus();await puppet.keyboard.press("ArrowRight");await puppet.keyboard.press("ArrowDown");await puppet.keyboard.press("Space");
@@ -48,7 +48,8 @@ module.exports=async({puppet,puppetErrors,url,browser})=>{
   assert.deepEqual(puppetErrors,[]);
   console.log("Studio direct transfer, variant, blink template and frame differences PASS");
   await puppet.locator("#checkpoint-save").click();await puppet.getByText("動作素材を端末に保存しました").waitFor();
-  await puppet.reload();await puppet.locator("#checkpoint-load").click();await puppet.getByText("端末の動作素材を復元しました").waitFor();
+  // Reloading before this could bring back the unfinished shape from an earlier autosave, which rightly blocks the next step.
+  await saved();await puppet.reload();await puppet.locator("#checkpoint-load").click();await puppet.getByText("端末の動作素材を復元しました").waitFor();
   await puppet.locator("#clip").selectOption("blink");await puppet.locator("#frames button").nth(1).click();assert.deepEqual(await posePixel(1,1),[0,0,0,0]);
   await puppet.locator("#checkpoint-clear").click();await puppet.locator("#checkpoint-load").click();await puppet.getByText(/保存された動作素材がありません/).waitFor();
   await puppet.goto(url+"studio/index.html");await puppet.getByText("前回の続きを開きました。").waitFor();puppet.once("dialog",d=>d.accept());await puppet.locator("#new").click();
