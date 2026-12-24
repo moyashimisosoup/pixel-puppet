@@ -54,13 +54,13 @@ $("compare").onclick=()=>{
 };
 // Below two pixels an eye can no longer show how it looks.
 function advise(a){if(a&&a.pixels<2)$("advice").textContent="この大きさでは、目のような小さな形が2画素より小さくなります。"+(a.size?"表情を残すには、"+a.size+" × "+a.size+"以上をおすすめします。":"顔のまわりを大きく切り抜いた画像を使うと、表情が残りやすくなります。");}
-function choose(c){selected=c;$("chosen").hidden=false;const p=profile(c.id),a=c.assets[0];$("chosen-info").textContent=p.label+(p.size?"":" / "+a.width+" × "+a.height+" px");$("pose").replaceChildren();c.assets.forEach((_,i)=>$("pose").append(new Option(POSES[i],String(i))));$("pose").parentElement.hidden=c.assets.length<2;document.querySelectorAll(".card").forEach(el=>el.dataset.selected=String(el.dataset.id===c.id));status("絵を選びました。");}
+function choose(c){selected=c;$("chosen").hidden=false;const p=profile(c.id),a=c.assets[0];$("chosen-info").textContent=p.label+(p.size?"":" / "+a.width+" × "+a.height+" px");$("pose").replaceChildren();c.assets.forEach((_,i)=>$("pose").append(new Option(POSES[i],String(i))));$("pose").parentElement.hidden=c.assets.length<2;Shell.scales($("png-scale"),a.width,a.height);document.querySelectorAll(".card").forEach(el=>el.dataset.selected=String(el.dataset.id===c.id));status("絵を選びました。");}
 function addCard(c){
  const p=profile(c.id),card=document.createElement("article"),h=document.createElement("h3");card.className="card";card.dataset.id=c.id;card.dataset.selected=String(selected===c);h.textContent=p.label;card.append(h);
  if(c.error){const t=document.createElement("p");t.textContent=T(c.error);card.append(t);}
  else{
   const row=document.createElement("div"),btn=document.createElement("button");row.className="poses";
-  c.assets.forEach((a,i)=>{const figure=document.createElement("figure"),cv=document.createElement("canvas"),cap=document.createElement("figcaption");cv.setAttribute("role","img");cv.setAttribute("aria-label",p.label+" "+POSES[i]);draw(cv,a);cap.className="metrics";cap.textContent=(c.assets.length>1?POSES[i]+" / ":"")+c.metrics[i].usedColors+"色 / 離れた1画素 "+c.metrics[i].isolated+"個";figure.append(cv,cap);row.append(figure);});
+  c.assets.forEach((a,i)=>{const figure=document.createElement("figure"),cv=document.createElement("canvas"),cap=document.createElement("figcaption");cv.setAttribute("role","img");cv.setAttribute("aria-label",p.label+" "+POSES[i]);draw(cv,a);cap.className="metrics";cap.textContent=(c.assets.length>1?POSES[i]+" / ":"")+c.metrics[i].usedColors+"色 / 1画素だけの点 "+PuppetReview.lone(a).length+"個";figure.append(cv,cap);row.append(figure);});
   btn.textContent="この絵を選ぶ";btn.setAttribute("aria-label",p.label+"の絵を選ぶ");btn.onclick=()=>choose(c);card.append(row,btn);
  }
  $(p.size?"classic-candidates":"candidates").append(card);
@@ -69,7 +69,7 @@ $("native").onchange=$("dark").onchange=()=>{for(const id of ["candidates","clas
 const current=()=>selected?.assets[Number($("pose").value)],name=()=>selected.id+"-"+($("pose").value==="1"?"alternate":"original");
 function download(blob,n){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
 $("save-json").onclick=()=>{const p=current();if(p)download(new Blob([JSON.stringify(p)],{type:"application/json"}),name()+".puppet.json");};
-$("save-png").onclick=()=>{const p=current();if(!p)return;const c=document.createElement("canvas"),n=name()+".png";draw(c,p);c.toBlob(b=>{if(b)download(b,n);},"image/png");};
+$("save-png").onclick=()=>{const p=current();if(!p)return;const k=Number($("png-scale").value),n=name()+(k===1?"":"-"+k+"x")+".png";Shell.savePNG(p,k,b=>{if(b)download(b,n);});};
 // The work open on the other pages is saved there; this starts a new one.
 function pass(key,page){const p=current();if(!p)return;try{Shell.write(Shell.PAIR,null);Shell.write(key,p);location.assign(page);}catch(e){status("移動できませんでした: "+T(e));}}
 $("edit").onclick=()=>pass("pixel-puppet:draw-open","index.html#art");

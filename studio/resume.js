@@ -7,7 +7,7 @@ const when=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",
  * prepare(data): validates stored data (may be async) and returns a function that applies it synchronously.
  * legacy(): older explicit saves as [{title,data}]. The originals are only read.
  */
-function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,message,skipRestore=false,onWork=()=>{}}){
+function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,message,skipRestore=false,onWork=()=>{},onSaves=()=>{}}){
  const $=id=>document.getElementById(id),tabKey="pixel-puppet:work:"+kind,list=$("resume-work"),versions=$("resume-version");
  const store=S.open();store.catch(()=>{});
  const remembered=(()=>{try{return sessionStorage.getItem(tabKey);}catch{return null;}})();
@@ -42,8 +42,10 @@ function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,messa
   list.replaceChildren(...works.map(w=>new Option(w.title+" / "+when(w.updatedAt)+(w.id===auto.current().id?"（編集中）":""),w.id)));
   if(works.some(w=>w.id===chosen))list.value=chosen;
   $("resume-count").textContent=String(works.length);
-  await refreshVersions();
+  await refreshVersions();onSaves();
  }
+ // Saved versions of the work being edited, newest first.
+ async function versionsNow(){const id=auto.current().id;return id?(await (await store).versions(id)).map((v,i)=>({revision:v.revision,label:(i?"":"最新 ")+when(v.savedAt)})):[];}
  async function openWork(id,revision,guard){
   const db=await store,entry=(await db.list(kind)).find(w=>w.id===id),data=entry&&await db.load(id,revision??entry.revision);
   if(!data)throw Error("作品が見つかりません");
@@ -92,7 +94,7 @@ function mount({kind,signature,capture,prepare,legacy,epoch,ready=()=>true,messa
   if(works.length&&!auto.current().id&&!skipRestore)show(true);
  })();
  if(skipRestore)remember(null);
- return Object.freeze({notify:auto.notify,flush:auto.flush,detach:auto.detach,current:auto.current,close:()=>show(false),started});
+ return Object.freeze({notify:auto.notify,flush:auto.flush,detach:auto.detach,current:auto.current,versions:versionsNow,version:async revision=>(await store).load(auto.current().id,revision),close:()=>show(false),started});
 }
 root.PuppetResume=Object.freeze({mount});
 })(globalThis);

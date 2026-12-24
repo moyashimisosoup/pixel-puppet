@@ -478,14 +478,16 @@ if(location.hash==="#library"){
 }
 
 
-function scaleFits(n){return n===1||Math.max(p.width,p.height)*n<=1024;}
+function scaleFits(n){return PuppetReview.fits(p.width,p.height,n);}
 function renderExport(){
- while(!scaleFits(exportScale))exportScale=exportScale===16?4:1;
+ if(!scaleFits(exportScale))exportScale=scaleFits(4)?4:1;
+ Shell.scales($("export-scale"),p.width,p.height);$("export-scale").value=String(exportScale);
  for(const b of $("export-sizes").children){const n=Number(b.dataset.scale);b.disabled=!scaleFits(n);b.setAttribute("aria-pressed",String(n===exportScale));}
  $("export-size").textContent=clipName(clipId)+" / "+p.width*exportScale+" × "+p.height*exportScale+" 画素";
  const use=document.querySelector("input[name=use]:checked").value;for(const el of document.querySelectorAll("[data-use]"))el.hidden=el.dataset.use!==use;
 }
 $("export-sizes").onclick=e=>{const n=Number(e.target.dataset?.scale);if(n){exportScale=n;renderExport();}};
+$("export-scale").onchange=()=>{exportScale=Number($("export-scale").value);renderExport();};
 for(const el of document.querySelectorAll("input[name=use]"))el.onchange=renderExport;
 $("save-gif").onclick=()=>{if(!allowShapeExit())return;try{const g=PuppetGIF.encode(L.compile(p),clipId,exportScale);download(new Blob([g.bytes],{type:"image/gif"}),p.id+"-"+clipId+".gif");msg("GIF を保存しました（"+g.width+"×"+g.height+"、"+g.sourceMs+"ms → "+g.encodedMs+"ms、10ms単位・最短20ms）。");}catch(e){msg("GIF出力拒否: "+T(e));}};
 $("save-frame").onclick=()=>{if(!allowShapeExit())return;const c=document.createElement("canvas"),small=document.createElement("canvas");drawPixels(small,compiled.clips[clipId].frames[fi].pixels,1);c.width=p.width*exportScale;c.height=p.height*exportScale;const g=c.getContext("2d");g.imageSmoothingEnabled=false;g.drawImage(small,0,0,c.width,c.height);c.toBlob(b=>{if(!b){msg("PNG出力失敗");return;}download(b,p.id+"-"+clipId+"-"+(fi+1)+".png");msg("選んだコマの画像を保存しました。");},"image/png");};
