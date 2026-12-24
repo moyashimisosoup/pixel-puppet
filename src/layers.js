@@ -3,6 +3,8 @@
 "use strict";
 const fail=m=>{throw Error(m);},int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
 const id=s=>typeof s==="string"&&/^[a-z][a-z0-9_-]{0,39}$/.test(s)&&!["constructor","prototype","__proto__"].includes(s);
+// Optional display name for people. IDs stay the stable keys used by v1, Runtime and AI proposals.
+const label=s=>typeof s==="string"&&s===s.trim()&&[...s].length>=1&&[...s].length<=40&&!/[\p{Cc}\u2028\u2029]/u.test(s);
 const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -43,6 +45,7 @@ function model(p){
   if(!obj(l)||!id(l.id)||layers.has(l.id)||!Array.isArray(l.anchor)||l.anchor.length!==2||!Array.isArray(l.pixels)||!l.pixels.length||l.pixels.length>n)fail("invalid layer");
   index(...l.anchor);
   if(l.role!==undefined&&!id(l.role))fail("invalid role");
+  if(l.label!==undefined&&!label(l.label))fail("invalid label");
   function checkPixels(pixels,allowEmpty=false){
    if(!Array.isArray(pixels)||(!allowEmpty&&!pixels.length)||pixels.length>n)fail("invalid variant pixels");
    const seen=new Set();for(const q of pixels){if(!Array.isArray(q)||q.length!==3||!int(q[2],1,c.palette.length-1))fail("invalid layer pixel");const i=index(q[0],q[1]);if(seen.has(i))fail("duplicate layer pixel");seen.add(i);}
@@ -100,7 +103,8 @@ function validateGeneration(g){
   if(g.space!=="baked"||g.sources.length!==1||!keys(a,["links","confirmedUnknown"])||typeof a.confirmedUnknown!=="boolean"||!Array.isArray(a.links)||!a.links.length||a.links.length>32||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid rig generation");
   const historical=[...new Set(a.links.flat())].map(id=>({id}));validateRigLinks(historical,a.links);
  }else if(g.method==="recipe"){
-  if(g.sources.length||!keys(a,["kind","bindings","links"])||!obj(a.bindings)||!Array.isArray(a.links)||a.links.length>31||g.space!==(a.links.length?"baked":"local"))fail("invalid recipe generation");
+  const tuned=own(a,"size")||own(a,"tempo");
+  if(g.sources.length||!keys(a,["kind","bindings","links",...(tuned?["size","tempo"]:[])])||(tuned&&(!int(a.size,1,4)||!int(a.tempo,50,200)))||!obj(a.bindings)||!Array.isArray(a.links)||a.links.length>31||g.space!==(a.links.length?"baked":"local"))fail("invalid recipe generation");
   const slots=recipeSpec(a.kind).map(s=>s.slot);
   if(!keys(a.bindings,slots)||!Object.values(a.bindings).every(id)||new Set(Object.values(a.bindings)).size!==slots.length||a.links.some(e=>!Array.isArray(e)||e.length!==2||!e.every(id)))fail("invalid recipe bindings");
   if(a.links.length)validateRigLinks([...new Set(a.links.flat())].map(id=>({id})),a.links);
@@ -116,6 +120,7 @@ function compile(p){
  for(const name of names){
   const cl=p.clips[name];
   if(!obj(cl)||typeof cl.loop!=="boolean"||typeof cl.returnToBase!=="boolean"||!Array.isArray(cl.frames)||!cl.frames.length||cl.frames.length>256)fail("invalid clip");
+  if(cl.label!==undefined&&!label(cl.label))fail("invalid label");
   if(own(cl,"generation"))validateGeneration(cl.generation);
   total+=cl.frames.length;if(total>512||total*n>8388608)fail("project too large");
   const frames=cl.frames.map(f=>{
@@ -165,6 +170,36 @@ async function hash(p){
  const digest=new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256",bytes));
  return "sha256:"+Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
 }
+/*
+ * Puts a redrawn picture of the same size under existing parts and motions. palette must extend or recolor the old one.
+ * Changed pixels stay with their part, erased pixels leave it, and new pixels that touch only one part join it.
+ */
+function repaint(p,palette,next){
+ const m=model(p),{w,n}=m,old=m.c.original,pixels=Array.from(next);
+ if(!Array.isArray(palette)||palette.length<p.palette.length||pixels.length!==n||pixels.some(v=>!int(v,0,palette.length-1)))fail("drawing does not match the asset");
+ let q=clone(p);
+ for(const l of p.layers)if(l.pixels.every(([x,y])=>!pixels[y*w+x]))q=removeLayer(q,l.id);
+ const base=q.baseRows.flatMap(r=>Array.from(r,v=>parseInt(v,16))),owner=new Map();
+ for(const l of q.layers)for(const [x,y] of l.pixels)owner.set(y*w+x,l);
+ const added=new Set();
+ pixels.forEach((v,i)=>{
+  if(v===old[i])return;
+  if(!owner.has(i)){base[i]=v;if(v&&!old[i])added.add(i);}
+  else if(v)owner.get(i).pixels.find(([x,y])=>y*w+x===i)[2]=v;
+  else{for(const l of q.layers)l.pixels=l.pixels.filter(([x,y])=>y*w+x!==i);owner.delete(i);base[i]=0;}
+ });
+ const near=i=>[i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w].filter(j=>j>=0&&j<n&&pixels[j]);
+ for(let moved=true;moved;){
+  moved=false;
+  for(const i of added){
+   const around=near(i).filter(j=>!added.has(j)),l=owner.get(around[0]);
+   if(!l||around.some(j=>owner.get(j)!==l))continue;
+   l.pixels.push([i%w,Math.floor(i/w),pixels[i]]);owner.set(i,l);base[i]=0;added.delete(i);moved=true;
+  }
+ }
+ q.palette=palette.slice();q.rows=rows(Uint8Array.from(pixels),w,m.h);q.baseRows=rows(Uint8Array.from(base),w,m.h);delete q.originalHash;
+ compile(q);return q;
+}
 async function seal(p){compile(p);const value=await hash(p);if(p.originalHash!==undefined&&p.originalHash!==value)fail("original hash mismatch");return {...clone(p),originalHash:value};}
 function setRole(p,layer,role){
  compile(p);
@@ -172,6 +207,63 @@ function setRole(p,layer,role){
  const q=clone(p),l=q.layers.find(l=>l.id===layer);if(!l)fail("unknown layer");
  if(role)l.role=role;else delete l.role;
  compile(q);return q;
+}
+// A name typed by a person: a valid ID is used as is, anything else becomes a label with a generated ID.
+function newName(p,kind,text){
+ const items=kind==="layer"?p.layers.map(l=>[l.id,l.label]):Object.entries(p.clips).map(([k,c])=>[k,c.label]),name=String(text).trim();
+ if(!id(name)&&!label(name))fail("invalid label");
+ if(items.some(e=>e.includes(name)))fail("name already used");
+ if(id(name))return {id:name};
+ // Provenance keeps historical names, so a generated ID never reuses one of them.
+ const used=new Set([...items.map(e=>e[0]),...Object.values(p.clips).flatMap(c=>[...(c.generation?.sources||[]),...Object.values(c.generation?.params?.bindings||{}),...(c.generation?.params?.links||[]).flat(),c.generation?.params?.layer])]);
+ let n=1;while(used.has((kind==="layer"?"part-":"motion-")+n))n++;
+ return {id:(kind==="layer"?"part-":"motion-")+n,label:name};
+}
+function rename(p,items,target,text){
+ const name=String(text??"").trim(),item=items.find(e=>e[0]===target)[1];
+ if(!name||name===target)delete item.label;
+ else{
+  if(!label(name))fail("invalid label");
+  if(items.some(([k,v])=>k!==target&&(k===name||v.label===name)))fail("name already used");
+  item.label=name;
+ }
+ compile(p);return p;
+}
+// Renaming changes only the label. An empty name shows the ID again.
+function renameLayer(p,layer,text){
+ compile(p);const q=clone(p);if(!q.layers.some(l=>l.id===layer))fail("unknown layer");
+ return rename(q,q.layers.map(l=>[l.id,l]),layer,text);
+}
+function renameClip(p,clip,text){
+ compile(p);const q=clone(p);if(!own(q.clips,clip))fail("unknown clip");
+ return rename(q,Object.entries(q.clips),clip,text);
+}
+// What removing a layer changes: poses that move, hide or reshape it, and parent links.
+function layerUse(p,layer){
+ const moves=t=>!!t&&!!(t.dx||t.dy||t.visible===false||t.flipX||t.flipY||(t.variant??"base")!=="base");
+ return {clips:Object.entries(p.clips).map(([name,c])=>({name,frames:c.frames.filter(f=>own(f.poses||{},layer)&&moves(f.poses[layer])).length})).filter(c=>c.frames),links:(p.rigLinks||[]).filter(e=>e.includes(layer)).length};
+}
+// Pixels return to the base image, so the rest composition stays equal to the original.
+function removeLayer(p,layer){
+ compile(p);const q=clone(p),l=q.layers.find(l=>l.id===layer);if(!l)fail("unknown layer");
+ const base=q.baseRows.map(r=>r.split(""));for(const [x,y] of l.pixels)base[y][x]=q.rows[y][x];
+ q.baseRows=base.map(r=>r.join(""));q.layers=q.layers.filter(l=>l.id!==layer);
+ for(const c of Object.values(q.clips)){
+  let changed=false;
+  for(const f of c.frames){
+   if(own(f.poses||{},layer)){delete f.poses[layer];changed=true;}
+   if(f.order!==undefined)f.order=f.order.filter(k=>k!==layer);
+  }
+  // Provenance keeps the removed name as history and records that the frames no longer match it.
+  if(changed&&c.generation)c.generation.edited=true;
+ }
+ if(q.rigLinks){q.rigLinks=q.rigLinks.filter(e=>!e.includes(layer));if(!q.rigLinks.length)delete q.rigLinks;}
+ compile(q);return q;
+}
+function removeClip(p,clip){
+ compile(p);const q=clone(p);if(!own(q.clips,clip))fail("unknown clip");
+ if(Object.keys(q.clips).length===1)fail("cannot remove last clip");
+ delete q.clips[clip];compile(q);return q;
 }
 function setVariant(p,layer,name,pixels){
  if(!id(name)||name==="base")fail("invalid variant name");
@@ -263,7 +355,8 @@ function tween(p,source,index,count,curve,name){
   out.push({ms:end-start,poses});
  }
  const q=clone(p);q.clips[name]={...clone(cl),frames:[...clone(cl.frames.slice(0,index)),...out,...clone(cl.frames.slice(index+1))],generation:{method:"tween",space:poseSpace(cl),sources:[source],params:{index,count,curve}}};
+ delete q.clips[name].label;
  compile(q);return q;
 }
-return Object.freeze({compile,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec,setRole});
+return Object.freeze({compile,repaint,migrate,cut,underlay,seal,hash,setVariant,template,combine,validateRigLinks,setRigLinks,tween,poseSpace,recipeSpec,setRole,newName,renameLayer,renameClip,layerUse,removeLayer,removeClip});
 });

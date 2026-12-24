@@ -1,0 +1,5 @@
+# 端末の設定によらず、文字ファイルは LF で取り出す（公開物のハッシュを環境間でそろえるため）
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.webp binary

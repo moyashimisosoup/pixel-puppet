@@ -12,4 +12,9 @@ function project(){
  return {version:1,width,height,palette:["#00000000","#141414ff","#ffffffff"],rows,parts:{},locked:[],clips};
 }
 module.exports=project;
-if(require.main===module)require("node:fs").writeFileSync(require("node:path").join(__dirname,"../examples/c08.json"),JSON.stringify(project(),null,2)+"\n");
+if(require.main===module){
+ const [out,...rest]=process.argv.slice(2);
+ if(!out||out.startsWith("-")||rest.length){console.error("Usage: node tools/build-fixture.cjs <new-output.json>\nWrites the C08 project to a new file. An existing file is never overwritten.");process.exitCode=1;}
+ else try{require("node:fs").writeFileSync(out,JSON.stringify(project(),null,2)+"\n",{flag:"wx"});}
+ catch(e){if(e.code!=="EEXIST")throw e;console.error("output file already exists: "+out);process.exitCode=1;}
+}
