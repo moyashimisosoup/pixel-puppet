@@ -34,7 +34,8 @@ module.exports=async({puppet,puppetErrors,url})=>{
   assert.equal(await puppet.evaluate(()=>sessionStorage.getItem("pixel-puppet:library-edit")),null);
   await puppet.locator("#clip").selectOption("glow");
   puppet.once("dialog",d=>d.accept());await puppet.locator("#send-library").click();await puppet.getByText(/検証済み .*登録ボタン/).waitFor();
-  await puppet.locator("#local-name").fill("ハート改");await puppet.locator("#local-add").click();await puppet.getByText("新規素材を登録しました",{exact:true}).waitFor();
+  assert.equal(await puppet.locator("#local-target option:checked").textContent(),"「ハート」の新しい版にする");
+  await puppet.locator("#local-add").click();await puppet.getByText(/最新の版と同じ内容です/).waitFor();await puppet.locator("#local-target").selectOption("");await puppet.locator("#local-name").fill("ハート改");await puppet.locator("#local-add").click();await puppet.getByText("新規素材を登録しました",{exact:true}).waitFor();
   assert.equal(await puppet.locator("#local-assets .local-card").count(),3);
   const q=await stored();assert.equal(q.entries[0].name,"ハート");assert.equal(q.entries[2].name,"ハート改");assert.notEqual(q.entries[0].key,q.entries[2].key);
   await puppet.locator("#local-file").setInputFiles({name:"bad.json",mimeType:"application/json",buffer:Buffer.from('{"version":2}')});await puppet.getByText(/取込拒否/).waitFor();assert.equal(await puppet.locator("#local-add").isDisabled(),true);

@@ -438,9 +438,10 @@ $("workspace-load").onclick=()=>restoreWorkspace(()=>PuppetCheckpoint.read(local
 $("workspace-file").onchange=()=>{const f=$("workspace-file").files[0];$("workspace-file").value="";if(f)restoreWorkspace(async()=>{if(f.size>4*1024*1024+256)throw Error("制作セッションサイズ超過");const q=JSON.parse(await f.text());if(q?.format!=="pixel-puppet-motion-workspace"||q.version!==1)throw Error("制作セッションファイル形式が不正です");return q.workspace;},true);};
 $("workspace-export").onclick=async()=>{if(!workspaceIdle())return;const n=++seq,snapshot=workspaceSnapshot(),key=JSON.stringify(snapshot);try{const {data}=await checkedWorkspace(snapshot,false);workspaceSize(data);if(n!==seq||key!==workspaceKey()||!workspaceIdle())throw Error("出力中に制作状態が変更されました");saveJSON({format:"pixel-puppet-motion-workspace",version:1,workspace:data},data.asset.id+".workspace.puppet.json");msg("制作セッションJSONを出力しました");}catch(e){if(n===seq)msg("制作セッション出力失敗: "+T(e));}};
 $("workspace-clear").onclick=()=>{try{seq++;PuppetCheckpoint.clear(localStorage,"motion-work");msg("制作セッション保存を消去しました");}catch(e){msg("消去失敗: "+T(e));}};
-$("send-library").onclick=async()=>{if(!allowShapeExit()||!workspaceIdle())return;try{const source=p,key=workspaceKey(),q=await L.seal(source);if(key!==workspaceKey()||!workspaceIdle())throw Error("制作状態が変更されました");if(!confirm("確定済み素材をライブラリの登録画面に転送します。制作履歴は移動しません。必要なら先に制作セッションを保存してください。"))return;await resume.flush();sessionStorage.setItem("pixel-puppet:library-register",JSON.stringify(q));location.assign("../library/index.html#register");}catch(e){msg("転送失敗: "+T(e));}};
+$("send-library").onclick=async()=>{if(!allowShapeExit()||!workspaceIdle())return;try{const source=p,key=workspaceKey(),q=await L.seal(source);if(key!==workspaceKey()||!workspaceIdle())throw Error("制作状態が変更されました");if(!confirm("確定済み素材をライブラリの登録画面に転送します。制作履歴は移動しません。必要なら先に制作セッションを保存してください。"))return;await resume.flush();sessionStorage.setItem("pixel-puppet:library-register",JSON.stringify(q));Shell.write("pixel-puppet:library-target",libraryKey);location.assign("../library/index.html#register");}catch(e){msg("転送失敗: "+T(e));}};
 $("save-v2").onclick=async()=>{if(!allowShapeExit())return;try{const source=p,q=await L.seal(source);if(p!==source||!allowShapeExit())throw Error("出力中に素材が変更されました。再度保存してください。");saveJSON(q,q.id+".v2.puppet.json");msg("編集用素材を保存しました");}catch(e){msg(T(e));}};
 $("save-v1").onclick=()=>{if(!allowShapeExit())return;try{saveJSON(L.compile(p),p.id+".v1.puppet.json");msg("組込用素材を保存しました");}catch(e){msg(T(e));}};
+$("save-sheet").onclick=async()=>{if(!allowShapeExit())return;try{const id=p.id,{png,data}=await PuppetSheet.pack(L.compile(p),{name:id});download(new Blob([png],{type:"image/png"}),data.image.file);/* WebKit drops one of two back-to-back downloads. */setTimeout(()=>saveJSON(data,id+".sheet.json"),400);msg("軽い組込用を保存しました（"+data.image.cells+"枚分、PNG は"+Math.ceil(png.length/1024)+" KB）。");}catch(e){msg(T(e));}};
 $("save-atlas").onclick=()=>{if(!allowShapeExit())return;try{const a=E.atlas(compiled),c=document.createElement("canvas");c.width=a.width;c.height=a.height;const x=c.getContext("2d"),img=x.createImageData(a.width,a.height);a.pixels.forEach((v,i)=>{for(let k=0;k<4;k++)img.data[i*4+k]=parseInt(p.palette[v].slice(1+k*2,3+k*2),16);});x.putImageData(img,0,0);c.toBlob(b=>{if(!b){msg("PNG出力失敗");return;}download(b,"sprites.png");/* WebKit drops one of two back-to-back downloads. */setTimeout(()=>saveJSON(a.metadata,"sprites.json"),400);},"image/png");}catch(e){msg(T(e));}};
 // Assets are never changed in place, so each one is sealed once and identity is enough to notice an edit.
 const AUTOSAVE_LIMIT=32*1024*1024,sealed=new WeakMap();
@@ -453,7 +454,20 @@ async function captureWork(){
  const fit=async items=>{const out=[];for(const a of items.slice().reverse()){const v=await autosaveAsset(a);if(v.size>left)break;left-=v.size;out.unshift(v.asset);}return out;};
  return {title:q.asset.id+" / "+q.asset.width+" × "+q.asset.height+" px",data:{...q,asset:main.asset,undo:await fit(q.undo),redo:await fit(q.redo)}};
 }
-resume=PuppetResume.mount({kind:"motion",message:msg,epoch:()=>seq,ready:workspaceIdle,capture:captureWork,
+// Which library asset this work came from, so that sending it back offers a new version of the same asset.
+const LINKS="pixel-puppet:library-links";
+let libraryKey=null,libraryWork=null;
+function linkWork(id){
+ if(!id){libraryKey=libraryWork=null;return;}
+ let links;try{links=JSON.parse(localStorage.getItem(LINKS));}catch{/* 記憶できない環境では、登録先を手で選ぶ */}
+ if(!Array.isArray(links))links=[];
+ const known=links.find(v=>v?.[0]===id);
+ if(known)libraryKey=known[1];
+ else if(libraryWork===null&&libraryKey)try{localStorage.setItem(LINKS,JSON.stringify([...links,[id,libraryKey]].slice(-100)));}catch{/* 同上 */}
+ else libraryKey=null;
+ libraryWork=id;
+}
+resume=PuppetResume.mount({kind:"motion",message:msg,onWork:linkWork,epoch:()=>seq,ready:workspaceIdle,capture:captureWork,
  skipRestore:location.hash==="#draft"||location.hash==="#library"||new URLSearchParams(location.hash.slice(1)).has("pixelLink"),
  signature:()=>[p,undo.length,undo.at(-1),redo.length,shapeActive,$("variant-id").value,$("variant-data").value],
  prepare:async q=>{const {data,compiled:c}=await checkedWorkspace(q,true,AUTOSAVE_LIMIT*2);return ()=>applyWorkspace(data,c);},
@@ -473,7 +487,7 @@ if(location.hash==="#library"){
   const raw=sessionStorage.getItem("pixel-puppet:library-edit");if(!raw)throw Error("転送素材がありません");
   const q=await L.seal(JSON.parse(raw));
   if(n!==seq||!replace(q))return;
-  sessionStorage.removeItem("pixel-puppet:library-edit");history.replaceState(null,"",location.pathname+location.search);msg("ライブラリの素材を編集用に複製しました。元の登録素材は変更しません。");
+  libraryKey=Shell.read("pixel-puppet:library-source");Shell.write("pixel-puppet:library-source",null);sessionStorage.removeItem("pixel-puppet:library-edit");history.replaceState(null,"",location.pathname+location.search);msg("ライブラリの素材を編集用に複製しました。元の登録素材は変更しません。");
  }catch(e){if(n===seq)msg("転送失敗: "+T(e));}})();
 }
 
