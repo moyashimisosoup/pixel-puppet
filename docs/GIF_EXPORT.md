@@ -9,3 +9,7 @@ See OSS_EVALUATION.md for actual Pillow/ImageMagick synthetic decode tests and s
 
 ## E19 dictionary compression
 Full-frame indexed raster and timing are unchanged; only the compressed image data changes. Per-frame dictionary uses integer prefix/suffix keys, at most 4078 learned codes, resets at capacity, and emits the terminal code at the decoder's current width. Tests exercise tiny inputs, code-width boundaries, 12-bit saturation/reset, high entropy, all C08 clips, and the fixed 128px E18a repetitive fixture (<3000 bytes, vs 34823 bytes before). No global palette reduction, cropping, frame merging, lossy quantization or production dependency. Independent external decoder reproduction uses the same E18a tools.
+
+## 拡大して保存する
+
+「書き出す」では、GIF と選んだコマの PNG を、原寸から16倍までの整数倍で保存できます。長い辺が1024px を超える大きさは選べません。

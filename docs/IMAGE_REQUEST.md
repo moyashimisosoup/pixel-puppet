@@ -32,3 +32,7 @@ The PNG route offers side-by-side nearest and area candidates from the same sour
 
 ## E26c built-in icon stamps
 For custom requests, choose one of nine original indexed 12px teaching templates (cat, mouse, butterfly, leaf, yarn, fish, moth, feather, moon). Nearest-neighbor contain and requested palette budget reuse the pixelize engine. This is deterministic template rendering, not language-to-image AI; no automatic matching to the brief. Preview, explicit approval, result validation and direct/file return are unchanged. Very small target sizes may erase details or be rejected. Rights/publication review remains pending.
+
+## 見やすさを優先する変換
+
+生成AIの画像や手持ちの PNG は、`src/reduce.js` の方法でも変換できます。初めに選ばれているのは、この方法です。以前の2種類も選べます。依頼と結果の形式は変わりません。[変換の仕様](STYLE_CONVERSION.md)
